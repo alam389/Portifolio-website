@@ -14,6 +14,7 @@ Visitors choose their pet in the **paw menu** (the paw button in the sidebar). T
 | Play fetch | "Throw ball" in the menu. Drag the ball to carry it and fling it; a click pops it up |
 | Feed | "Feed the …" in the menu. Fish for the cat, bone for the dog, carrot for the bunny |
 | Mute / unmute the chatter | "Mute the chatter" in the paw menu (remembered) |
+| Turn the meow or bark off / on | "Turn sound off" in the paw menu (remembered). It plays on a pat, and along with an answer as it types out |
 | Hide / show | Paw menu |
 
 Dev shortcuts (not in production): **B** throws a ball, **F** feeds.
@@ -58,9 +59,10 @@ physics.ts       gravity, fall(), landing(), Surface, World
 stage.ts         an in-memory World for tests, with platforms that scroll, move and vanish
 PawMenu.tsx      the sidebar button and popover
 PawPanel.tsx     the panel: previews, coats, actions (lazy-loaded)
-preferences.ts   localStorage-backed store (useSyncExternalStore): species, coat, on/off, talk
+preferences.ts   localStorage-backed store (useSyncExternalStore): species, coat, on/off, talk, sound
 events.ts        window events from the menu to the pet
 speech.ts        what the pet says, per species, moment and page
+voice.ts         the meow and bark clips
 draw.ts          drawFrame() and crispScale()
 PetLab.tsx       dev-only review page at /pet-lab
 sprites/         art as text grids (see below)

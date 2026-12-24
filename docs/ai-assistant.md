@@ -31,13 +31,19 @@ visitor question
 - **Supabase:** `twin_chats` has RLS on, no policies, and no grants to `anon`/`authenticated`; `twin_sessions` is security-invoker with grants revoked.
 - **Headers** (`next.config.ts`): CSP on pages (scripts self + inline, embeds limited to Spotify/LinkedIn, media from the Supabase bucket), `X-Frame-Options: SAMEORIGIN`, `nosniff`, Referrer-Policy, Permissions-Policy.
 
-## The pet's aside
+## The pet's voice
 
-When the pet relays the chat, the request carries `pet`, and the answer prompt gets that pet's soul (`src/components/pet/souls/<pet>.md`) plus a rule to write one line in its voice before the answer: at most 8 words, no facts, numbers, names or links. The model replies `aside`, `---`, answer; `splitAside` (`src/lib/assistant/aside.ts`) separates them while streaming and drops any aside that looks fact-like or runs long, in which case the bubble uses a fixed line from `speech.ts`. Saved apart in `twin_chats.pet` / `twin_chats.aside`, so `answer` is the assistant's words only. The pets hand over with lines like "here:" or "found it:", never "he says:", since the answer isn't a quote from Anthony.
+When the pet relays the chat, the request carries `pet`, and the prompt gets that pet's soul (`src/components/pet/souls/<pet>.md`). The pet tells the whole answer in its own voice. The risk is a pet that bends facts, so the voice may change the wording only. With the pet off, the assistant speaks plainly. The pet also meows or barks along while an answer types out (`docs/notes/pet.md`, Sound).
+
+Changed 2026-12-24. Before, the pet wrote only a one-line aside above an answer in the assistant's voice. Every reply then had the same three parts (reaction, paragraph, sign-off), which sounded like a script, so the aside is gone.
+
+## How it converses
+
+Added 2026-12-24, from conversation analysis: people answer the question asked and wait to be asked for more, a turn's type sets its reply (a greeting gets a greeting, "nice" gets a few words), confusion gets a simpler version, and each turn builds on the last instead of starting over. Language models do much less of that than people ([Grounding Gaps in Language Model Generations](https://arxiv.org/abs/2311.09144)). The rules are `talk` and `turnNote` in `prompt.ts`; each soul has a sample chat, set on a made-up baker's site because the model copied lines and opinions from samples about Anthony.
 
 ## Follow-up questions
 
-Added 2026-12-24, so an answer isn't a dead end. After its answer the model writes `+++` and three questions the visitor might ask next; `splitFollowUps` (`src/lib/assistant/followUps.ts`) separates them while streaming and drops anything that isn't a short question. The response body is `aside RS answer US questions`, and the chat shows the questions as buttons once the answer is fully revealed. The prompt only allows questions the facts can answer. If there are none (a refusal, or the model skipped them), or the visitor has moved to another page, the page's starters show instead. They aren't saved: `twin_chats.answer` stays the answer alone.
+Added 2026-12-24, so an answer isn't a dead end. After its answer the model writes `+++` and three questions the visitor might ask next; `splitFollowUps` (`src/lib/assistant/followUps.ts`) separates them while streaming and drops anything that isn't a short question. The response body is `answer US questions`, and the chat shows the questions as buttons once the answer is fully revealed. The prompt only allows questions the facts can answer. If there are none (a refusal, or the model skipped them), or the visitor has moved to another page, the page's starters show instead. They aren't saved: `twin_chats.answer` stays the answer alone.
 
 ## Knowing the page
 
@@ -60,7 +66,7 @@ Rules for the serializer and prompt:
 - **Drop drafts.** Entries with `draft` (in `assistant.ts`, `interests.ts`) must never reach the model in production, same as `live()` on the site.
 - **Prefer depth.** Use `story` / `details` over the short card `description` / `highlights` when both exist.
 - **No fabrication.** Answer only from the included text; otherwise say "I don't know" and point to email. Decline `offLimits` topics.
-- **Voice.** The assistant speaks as itself and calls him Anthony or he, never I. `story`, `details` and `facts` are written in Anthony's first person; the prompt tells it to retell them about him. Conversational, no em dashes.
+- **Voice.** The assistant speaks as itself, or as the pet when one is relaying, and calls him Anthony or he, never I. `story`, `details` and `facts` are written in Anthony's first person; the prompt tells it to retell them about him. Conversational, no em dashes.
 
 ## Build order
 

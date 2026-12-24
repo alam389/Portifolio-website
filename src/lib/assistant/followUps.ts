@@ -3,9 +3,9 @@ export const FOLLOW_SEP = "\u001f";
 export const MAX_FOLLOW_UPS = 3;
 const MAX_LENGTH = 80;
 
-const DELIMITER = /\s*\n[ \t]*\+{3,}[ \t]*\n/;
-const MAYBE_DELIMITER = /\s*\n[\s+]*$/;
-const BARE_DELIMITER = /\s*\n[ \t]*\+{3,}\s*$/;
+const DELIMITER = /\s+\+{3,}[ \t]*\n/;
+const MAYBE_DELIMITER = /\s[\s+]*$/;
+const BARE_DELIMITER = /\s+\+{3,}\s*$/;
 
 const normal = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 

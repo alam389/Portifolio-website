@@ -11,6 +11,8 @@ import {
   MessageCircle,
   MessageCircleOff,
   MessageCircleQuestion,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { drawFrame } from "./draw";
@@ -25,6 +27,7 @@ import {
   variantsOf,
   type SpeciesName,
 } from "./sprites";
+import { hasVoice, playVoice, primeVoice } from "./voice";
 
 const TREAT_ICON = { cat: Fish, dog: Bone, bunny: Carrot } as const;
 
@@ -56,7 +59,7 @@ function Preview({ species, coat }: { species: SpeciesName; coat: string }) {
 }
 
 export default function PawPanel({ onClose }: { onClose?: () => void }) {
-  const { species, coat, enabled, talk } = usePetPreference();
+  const { species, coat, enabled, talk, sound } = usePetPreference();
   const Treat = TREAT_ICON[species];
 
   return (
@@ -137,6 +140,22 @@ export default function PawPanel({ onClose }: { onClose?: () => void }) {
           {talk ? <MessageCircle size={14} aria-hidden /> : <MessageCircleOff size={14} aria-hidden />}
           {talk ? "Mute the chatter" : "Let it talk"}
         </button>
+        {hasVoice(species) && (
+          <button
+            type="button"
+            disabled={!enabled}
+            onClick={() => {
+              setPetPreference({ sound: !sound });
+              if (sound) return;
+              primeVoice(species);
+              void playVoice(species);
+            }}
+            className={action}
+          >
+            {sound ? <Volume2 size={14} aria-hidden /> : <VolumeX size={14} aria-hidden />}
+            {sound ? "Turn sound off" : "Turn sound on"}
+          </button>
+        )}
         <button type="button" onClick={() => setPetPreference({ enabled: !enabled })} className={action}>
           {!enabled ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
           {!enabled ? "Show pet" : "Hide pet"}

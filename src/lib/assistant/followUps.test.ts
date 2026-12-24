@@ -20,6 +20,14 @@ describe("splitFollowUps", () => {
     expect(await run([...reply])).toBe(want);
   });
 
+  it("splits a delimiter left on the end of the answer's last line", async () => {
+    const reply = "I nap on the notes. +++\nWhat is Mneme?";
+    const want = `I nap on the notes.${FOLLOW_SEP}What is Mneme?`;
+    expect(await run([reply])).toBe(want);
+    expect(await run([...reply])).toBe(want);
+    expect(await run([..."He knows C++ well."])).toBe("He knows C++ well.");
+  });
+
   it("leaves an answer without questions alone", async () => {
     expect(await run(["One.\n", "\nTwo."])).toBe("One.\n\nTwo.");
   });

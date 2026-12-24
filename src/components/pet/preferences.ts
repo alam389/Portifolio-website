@@ -6,10 +6,11 @@ export interface PetPreference {
   coat: string;
   enabled: boolean;
   talk: boolean;
+  sound: boolean;
 }
 
 const KEY = "pet";
-const FALLBACK: PetPreference = { species: "cat", coat: defaultCoat("cat"), enabled: true, talk: true };
+const FALLBACK: PetPreference = { species: "cat", coat: defaultCoat("cat"), enabled: true, talk: true, sound: true };
 
 function valid(species: unknown, coat: unknown): { species: SpeciesName; coat: string } | null {
   const s = SPECIES_NAMES.find((n) => n === species);
@@ -21,7 +22,13 @@ function parse(raw: string | null): PetPreference {
   try {
     const saved = raw ? JSON.parse(raw) : null;
     const pick = valid(saved?.species, saved?.coat);
-    return { ...FALLBACK, ...pick, enabled: saved?.enabled !== false, talk: saved?.talk !== false };
+    return {
+      ...FALLBACK,
+      ...pick,
+      enabled: saved?.enabled !== false,
+      talk: saved?.talk !== false,
+      sound: saved?.sound !== false,
+    };
   } catch {
     return FALLBACK;
   }
