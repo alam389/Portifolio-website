@@ -27,17 +27,6 @@ export const SECTION_IDS = [
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
-export const SECTION_SCOPE: Record<SectionId, string> = {
-  profile:
-    "who Anthony is, his current role, education, GPA, coursework, awards, skills, contact details and what he's focused on now",
-  experience:
-    "Anthony's jobs, internships, co-ops, volunteering and leadership roles, and the work he did in them",
-  projects: "Anthony's software projects, how they were built, and this portfolio website",
-  journey: "where Anthony has lived, studied, worked and travelled, and when",
-  interests: "the papers, books and podcasts Anthony follows, what he cooks and eats, and how he stays active",
-  faqs: "whether Anthony is open to roles, what work he wants, relocation or remote work, his favourite stack and how he works on a team",
-};
-
 const live = <T extends { draft?: string }>(entries: T[]) => entries.filter((e) => !e.draft);
 
 const lines = (...parts: (string | false | undefined | null)[]) => parts.filter(Boolean).join("\n");

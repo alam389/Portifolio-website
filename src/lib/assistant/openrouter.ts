@@ -1,8 +1,6 @@
-import type { ChatMessage, DecisionRequest, DecisionResponse } from "./route";
+import type { ChatMessage } from "./guard";
 
 const BASE = "https://openrouter.ai/api/v1";
-
-const DECIDE_TIMEOUT_MS = 3000;
 
 function headers(key: string) {
   return {
@@ -10,18 +8,6 @@ function headers(key: string) {
     "Content-Type": "application/json",
     "X-Title": "Anthony Lam portfolio assistant",
   };
-}
-
-export async function decide(body: DecisionRequest, key: string): Promise<DecisionResponse> {
-  const res = await fetch(`${BASE}/systemone`, {
-    method: "POST",
-    headers: headers(key),
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(DECIDE_TIMEOUT_MS),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Jev ${res.status}: ${await res.text()}`);
-  return (await res.json()) as DecisionResponse;
 }
 
 export async function streamAnswer(opts: {

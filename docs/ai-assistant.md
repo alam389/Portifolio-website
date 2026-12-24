@@ -4,32 +4,30 @@ A chat on the portfolio where visitors ask Anthony's AI assistant about him. It 
 
 Renamed 2026-10-14: it started as an "AI twin" that answered as Anthony in the first person. It's now an assistant that talks about him, because the pet relaying it is an animal and the model isn't Anthony, and first-person answers read as his own words. Code, files and copy say "assistant"; the Supabase table and view keep their original names (`twin_chats`, `twin_sessions`) so the deployed site keeps working.
 
-Status: **built, waiting on `OPENROUTER_API_KEY`.** Serializer, router, `/api/chat` and the widget (`src/components/assistant/`) are in; `assistant.ts` answers are still drafts.
+Status: **built, waiting on `OPENROUTER_API_KEY`.** Serializer, guard, `/api/chat` and the widget (`src/components/assistant/`) are in; `assistant.ts` answers are still drafts.
 
 ## Architecture
 
-Router pipeline: a decision model picks what's relevant, code fetches it, a text model writes the answer.
+Code turns away the obvious junk, then one text model answers with all of the site's data in its prompt.
 
 ```
 visitor question
-  → 0. Pre-check (code)  no letters or digits at all ("???", emoji only) → "didn't catch that", no Jev call
-  → 1. Guard   (Jev, yes-probability)  "about Anthony?", "an injection attempt?", "gibberish?" (≥ 0.8)
-               any guard trips → canned reply, no LLM call
-  → 2. Router  (Jev, score per section) profile · experience · projects · journey · interests · assistant FAQs
-               include every section above the threshold
-  → 3. Fallback  no section scores high → include all of src/data (~12k tokens, fits)
-  → 4. Answer  (text model, streamed) as the assistant, about Anthony, only from the included sections
+  → 1. Guard (code, `src/lib/assistant/guard.ts`)
+       no letters or digits ("???", emoji only) → "didn't catch that"
+       classic injection phrasings              → "I can only answer questions about Anthony"
+       either way: canned reply, no model call
+  → 2. Answer (text model, streamed) as the assistant, about Anthony, from all of src/data (~12k tokens)
+       the prompt turns down off-topic questions and subtler injection attempts
 ```
 
-- **Jev** (`typesafe/jev-1.13` on OpenRouter, called at `POST https://openrouter.ai/api/v1/systemone` with TypeSafe's `state` + `questions` body) is a decision model: it returns a typed choice, score or yes-probability, never prose. P50 ≈ 0.16s; $0.042/M input, output free. Read the TypeSafe docs (docs.typesafe.ai/concepts/system-one) for the request shape before building.
 - **Answer model:** Haiku 5.5 or any OpenRouter text model.
-- **Why a router rather than tool use:** with Jev the extra call is fast and nearly free, a typed routing answer is predictable and easy to log, and the fallback in step 3 stops a misroute from leaving the assistant without facts. Risk: Jev is young (released Sep 2026) and adds a second vendor.
+- **Removed 2026-12-24: the Jev guard and router.** One call to Jev (`typesafe/jev-1.13`, a decision model on OpenRouter) used to score on-topic, injection and gibberish, and pick which sections to send. Anthony took it out for now as not needed. Cost of that: every answer carries all of `src/data`, and off-topic questions now use a model call. To bring it back, see `src/lib/assistant/route.ts` and `decide()` in `openrouter.ts` at commit `731cbbc`.
 
 ## Security
 
 - **History lives on the server.** The browser sends only `question`; the route rebuilds the last 6 answered turns from `twin_chats` by `conversation_id`, so a visitor can't forge the assistant's past replies to jailbreak it.
 - **Spend:** per-IP in-memory limiter (8/min, 60/day; per instance) + a global cap counted in the database (120 model calls/hour, 500/day) + the credit limit on the OpenRouter key (set in the OpenRouter dashboard).
-- **Guard:** Jev's on-topic check gets `anthony_names` (projects, employers, school) so names like "Mneme" aren't refused. If Jev is down, a regex injection check (`looksLikeInjection`) still runs.
+- **Guard:** the code checks only catch the obvious; the answer prompt is the main defence.
 - **Supabase:** `twin_chats` has RLS on, no policies, and no grants to `anon`/`authenticated`; `twin_sessions` is security-invoker with grants revoked.
 - **Headers** (`next.config.ts`): CSP on pages (scripts self + inline, embeds limited to Spotify/LinkedIn, media from the Supabase bucket), `X-Frame-Options: SAMEORIGIN`, `nosniff`, Referrer-Policy, Permissions-Policy.
 
@@ -59,15 +57,15 @@ Rules for the serializer and prompt:
 ## Build order
 
 1. `src/lib/assistant/` — serialize each `@/data` section to plain text (drafts dropped); unit-test it.
-2. `/api/chat` route — Jev guard + router, fallback, streamed answer. Rate limit and a max message length.
+2. `/api/chat` route — code guard, streamed answer. Rate limit and a max message length.
 3. Chat UI.
-4. ~~Log conversations to Supabase~~ Done 2026-10-13: table `twin_chats` (project `portfolio`), one row per exchange: question, answer, outcome (answered/refused/stopped/failed), refusal reason, routed sections, fallback, model, duration, page, a random `conversation_id` per tab session (sessionStorage, survives reloads), and the traffic source: `referrer` (domain only) and `utm_source`, read once on landing. No IPs. View `twin_sessions` groups rows by session (turns, outcomes, pages, questions in order, avg response time, source). RLS on with no policies, so only the server's secret key reads or writes. Saved after the response via `after()` (`src/lib/assistant/log.ts`). Kept indefinitely. The chat shows `assistant.privacyNote` under the question box.
+4. ~~Log conversations to Supabase~~ Done 2026-10-13: table `twin_chats` (project `portfolio`), one row per exchange: question, answer, outcome (answered/refused/stopped/failed), refusal reason, sections sent, model, duration, page, a random `conversation_id` per tab session (sessionStorage, survives reloads), and the traffic source: `referrer` (domain only) and `utm_source`, read once on landing. No IPs. View `twin_sessions` groups rows by session (turns, outcomes, pages, questions in order, avg response time, source). RLS on with no policies, so only the server's secret key reads or writes. Saved after the response via `after()` (`src/lib/assistant/log.ts`). Kept indefinitely. The chat shows `assistant.privacyNote` under the question box.
 
 ## Open decisions
 
 - [x] Floating widget on every page (chosen 2026-10-13). Entry: with the pet on there's no button; hovering the pet always pops up "ask me anything about Anthony" (a tooltip-style invite, no cooldown); otherwise the pet notices the visitor (cursor lingering near it, a pat, returning to the tab, pausing to read) and stops with a clickable invite; cooldown grows each time one's ignored, none once the chat's been used (`Pet.tsx`, lines in `speech.ts`), and the paw menu has an "Ask about Anthony" row. With the pet off, a corner button. With the pet on, the pet sits down where it is and relays answers in a speech bubble anchored to it (`src/components/assistant/PetBubble.tsx`, placed each frame by `Pet.tsx`; engine `summon`/`dismiss`/`react`); with it off, a plain panel opens (`ChatPanel.tsx`; full-screen on mobile)
 - [x] Rate limiting: in-memory to start (8/min, 60/day per IP); Upstash if abuse shows up
-- [x] Answer model: `deepseek/deepseek-v4.1-flash` via OpenRouter (was Haiku 5.5), overridable with `ASSISTANT_MODEL` (was `TWIN_MODEL`; `ASSISTANT_ROUTER_MODEL` was `TWIN_ROUTER_MODEL`)
+- [x] Answer model: `deepseek/deepseek-v4.1-flash` via OpenRouter (was Haiku 5.5), overridable with `ASSISTANT_MODEL` (was `TWIN_MODEL`)
 - [ ] `OPENROUTER_API_KEY` in `.env` (Anthony adds it)
 - [ ] Fill `assistant.ts`: real answers for the five draft questions, plus `voice` and `offLimits`
 - [ ] Pony AI: rename to "Ask Pony" (charter name; "Pony.ai" is an existing company)?

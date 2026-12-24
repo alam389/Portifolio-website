@@ -13,6 +13,11 @@ The body is plain text: `aside RS answer`, where RS is `ASIDE_SEP` (`\u001e`).
 ## Client-safe files
 `limits.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
 
+## Guard (`guard.ts`)
+There is no router: every section goes in the prompt, and one model answers. `refuseReason` only catches the obvious in code, before any model call; the answer prompt handles off-topic questions and anything subtler.
+- `obviouslyNonsense`: no letters or digits in any script ("???", emoji only).
+- `looksLikeInjection`: the classic "ignore your instructions" and "reveal your prompt" phrasings. Keep it narrow, since it refuses outright and visitors may ask real questions about prompts or instructions.
+
 ## Facts (`serialize.ts`)
 Drafts never reach the model, even in dev, so it says it doesn't know instead of repeating a placeholder. First-person accounts are preferred over highlights. `src/data` is static, so the route serializes once per server instance.
 
