@@ -26,8 +26,6 @@ export function slerp(a: Vector3, b: Vector3, t: number, out = new Vector3()) {
 }
 
 export const EARTH_RADIUS_M = 6_371_000;
-export const ELEVATION_MAX_M = 6400;
-export const LAND_CUTOFF = 0.15 * 255;
 
 export type Bounds = { west: number; south: number; east: number; north: number };
 export type Region = Bounds & { id: string; stops: string[] };
@@ -35,87 +33,3 @@ export type GlobeManifest = {
   regions: Region[];
   stopElevation: Record<string, number>;
 };
-
-export const WORLD: Bounds = { west: -180, south: -90, east: 180, north: 90 };
-
-export async function loadPixels(url: string) {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("2D canvas unavailable");
-  ctx.drawImage(image, 0, 0);
-  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  return { image, data, width: canvas.width, height: canvas.height };
-}
-
-export type Particles = {
-  lngLat: Float32Array;
-  rand: Float32Array;
-  count: number;
-};
-
-const yieldToMain = () => new Promise<void>((r) => setTimeout(r, 0));
-
-export async function scatterLand(
-  relief: { data: Uint8ClampedArray; width: number; height: number },
-  bounds: Bounds,
-  spacingKm: number,
-): Promise<Particles> {
-  const { data, width, height } = relief;
-  const dLng = (bounds.east - bounds.west) / width;
-  const dLat = (bounds.north - bounds.south) / height;
-  const kmPerDeg = (EARTH_RADIUS_M / 1000) * DEG;
-  const perKm2 = 1 / (spacingKm * spacingKm);
-
-  let landPixels = 0;
-  let expected = 0;
-  for (let y = 0; y < height; y++) {
-    const lat = bounds.north - (y + 0.5) * dLat;
-    const pxKm2 = dLng * kmPerDeg * Math.cos(lat * DEG) * dLat * kmPerDeg;
-    let rowLand = 0;
-    for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * 4] > LAND_CUTOFF) rowLand++;
-    }
-    landPixels += rowLand;
-    expected += rowLand * pxKm2 * perKm2;
-  }
-  const capacity = Math.ceil(expected * 1.05 + landPixels * 0.02 + 64);
-  const lngLat = new Float32Array(capacity * 2);
-  const rand = new Float32Array(capacity * 2);
-
-  let n = 0;
-  for (let y = 0; y < height; y++) {
-    if (y % 64 === 0) await yieldToMain();
-    const lat = bounds.north - (y + 0.5) * dLat;
-    const perPixel = dLng * kmPerDeg * Math.cos(lat * DEG) * dLat * kmPerDeg * perKm2;
-    for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * 4] <= LAND_CUTOFF) continue;
-      let k = Math.floor(perPixel + Math.random());
-      while (k-- > 0 && n < capacity) {
-        lngLat[n * 2] = bounds.west + (x - 0.33 + Math.random() * 1.66) * dLng;
-        lngLat[n * 2 + 1] = bounds.north - (y - 0.33 + Math.random() * 1.66) * dLat;
-        rand[n * 2] = Math.random();
-        rand[n * 2 + 1] = Math.random();
-        n++;
-      }
-    }
-  }
-
-  for (let i = n - 1; i > 0; i--) {
-    if (i % 200_000 === 0) await yieldToMain();
-    const j = Math.floor(Math.random() * (i + 1));
-    for (const [arr, stride] of [[lngLat, 2], [rand, 2]] as const) {
-      for (let s = 0; s < stride; s++) {
-        const t = arr[i * stride + s];
-        arr[i * stride + s] = arr[j * stride + s];
-        arr[j * stride + s] = t;
-      }
-    }
-  }
-
-  return { lngLat: lngLat.subarray(0, n * 2), rand: rand.subarray(0, n * 2), count: n };
-}

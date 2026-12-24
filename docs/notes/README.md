@@ -5,7 +5,7 @@ The source has no explanatory comments. The reasons behind it live here instead:
 | Note | Covers |
 |---|---|
 | [site.md](site.md) | Layout, theme, sidebar, scrolling, project cards, interests, resume, CSS |
-| [journey.md](journey.md) | The Journey page: paging, flight path, globe, shaders |
+| [journey.md](journey.md) | The Journey page: paging, flight path, globe, clay meshes |
 | [content.md](content.md) | `src/data`: what each field means, what must stay in sync, drafts |
 | [assistant.md](assistant.md) | The AI assistant's code: streaming format, guard, limits, chat UI |
 | [pet.md](pet.md) | The pixel pet's code: engine rules, invites, sprite palette keys |

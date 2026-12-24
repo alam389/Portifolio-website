@@ -20,13 +20,14 @@
     {
       "id": "westlock-county-ab",
       "west": -124.08333333333333,
-      "south": 47.983333333333334,
+      "south": 43.0,
       "east": -103.66666666666667,
       "north": 60,
       "stops": [
         "westlock",
         "banff"
-      ]
+      ],
+      "tile_south": 47.983333333333334
     },
     {
       "id": "united-kingdom",
