@@ -9,7 +9,7 @@ import { usePetPreference } from "@/components/pet/preferences";
 import { startersFor } from "@/lib/assistant/starters";
 import ChatPanel from "./ChatPanel";
 import PetBubble from "./PetBubble";
-import { useAssistantChat } from "./useAssistantChat";
+import { useAssistantChat, type AssistantChatState } from "./useAssistantChat";
 
 export default function AssistantChat({
   greeting,
@@ -72,10 +72,20 @@ export default function AssistantChat({
     );
   }
 
-  const shared = { chat, starters: startersFor(path, pageStarters, starters), privacyNote, inputRef: input, onClose: hide, onNavigate };
+  const suggestions = suggest(chat, path, startersFor(path, pageStarters, starters));
+  const shared = { chat, suggestions, privacyNote, inputRef: input, onClose: hide, onNavigate };
   return pet.enabled ? (
     <PetBubble {...shared} species={pet.species} />
   ) : (
     <ChatPanel {...shared} greeting={greeting} />
   );
+}
+
+function suggest({ messages, pending }: AssistantChatState, path: string, starters: string[]): string[] {
+  if (pending) return [];
+  const last = messages.at(-1);
+  if (last?.error) return [];
+  if (last?.followUps?.length && last.page === path) return last.followUps;
+  const asked = new Set(messages.filter((m) => m.role === "user").map((m) => m.content));
+  return starters.filter((s) => !asked.has(s));
 }

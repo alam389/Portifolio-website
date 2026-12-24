@@ -1,4 +1,5 @@
 import { profile, assistant } from "@/data";
+import { MAX_FOLLOW_UPS } from "./followUps";
 import type { PageContext } from "./page";
 import type { RefuseReason } from "./guard";
 import type { SectionId } from "./serialize";
@@ -30,14 +31,19 @@ export function systemPrompt(
       `Politely decline these topics and suggest email instead: ${assistant.offLimits.join("; ")}.`,
   ].filter(Boolean);
   const prompt = `${rules.join("\n")}\n\n<facts>\n${facts}\n</facts>`;
-  return relay ? `${prompt}\n\n${relayRules(relay)}` : prompt;
+  return [prompt, relay && relayRules(relay), followUpRules].filter(Boolean).join("\n\n");
 }
+
+const followUpRules = [
+  `After your answer, write a line with only +++, then ${MAX_FOLLOW_UPS} questions the visitor might ask next, one per line, no bullets or numbering.`,
+  `Only suggest questions the facts above answer, never ones they leave open or that the conversation already covered. Each is at most 9 words, ends with a question mark, makes sense on its own (name the project or job, not "this") and is about Anthony in the third person. If you couldn't answer the visitor's question, suggest nearby ones you can answer.`,
+].join("\n");
 
 function relayRules({ pet, soul }: Relay): string {
   return [
     `The visitor is talking to you through Anthony's pixel-art ${pet}, which lives on the site and passes your answers on.`,
     `Before the answer, write the ${pet}'s aside: one short line in its voice, as described in its soul below, reacting to what was asked and then handing over, like "here's the answer:". At most 8 words. It is the ${pet} talking, not you: no facts about Anthony, no numbers, no names of employers or projects, no links. If you can't react without stating a fact, just hand over.`,
-    `Reply in exactly this format: the aside on the first line, then a line with only ---, then your answer in your normal voice, never the ${pet}'s.`,
+    `Reply in exactly this format: the aside on the first line, then a line with only ---, then your answer in your normal voice, never the ${pet}'s. The follow-up questions described below come after the answer.`,
     `<soul>\n${soul}\n</soul>`,
   ].join("\n");
 }

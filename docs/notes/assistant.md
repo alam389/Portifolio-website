@@ -3,15 +3,16 @@
 `docs/ai-assistant.md` has the design and decisions. This is what to know when changing the code.
 
 ## Response format
-The body is plain text: `aside RS answer`, where RS is `ASIDE_SEP` (`\u001e`).
+The body is plain text: `aside RS answer US question\nquestion…`, where RS is `ASIDE_SEP` (`\u001e`) and US is `FOLLOW_SEP` (`\u001f`).
 - The aside part exists only when a pet relays the chat, and then always, even if empty (then the bubble uses a fixed line from `speech.ts`). A pet whose soul can't be read gets the empty one too. A reply with no separator is treated as all answer.
-- The model writes `aside`, `---`, answer. `splitAside` converts that while streaming.
+- The model writes `aside`, `---`, answer, `+++`, questions. `splitAside` and `splitFollowUps` convert that while streaming.
 - `splitAside`: no delimiter within `MAX_PREFIX` characters means the model skipped the aside. A one-line reply with no delimiter is the answer, not an aside. Blank lines after the delimiter are dropped even if they arrive in a later chunk.
 - `cleanAside` drops anything long or that could be a fact (digits, links, emails): the pet must never state things about Anthony.
+- `splitFollowUps` holds back a chunk's end while it could still become the delimiter (`MAYBE_DELIMITER`). `BARE_DELIMITER` is the model stopping right after it.
 - `sseToText` keeps `choices[0].delta.content`, ignores comments (OpenRouter's keep-alives) and `[DONE]`, and errors on an in-band `error` event.
 
 ## Client-safe files
-`limits.ts`, `starters.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `startersFor` takes the starters as arguments for that reason. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
+`limits.ts`, `followUps.ts`, `starters.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `startersFor` takes the starters as arguments for that reason. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
 
 ## Guard (`guard.ts`)
 There is no router: every section goes in the prompt, and one model answers. `refuseReason` only catches the obvious in code, before any model call; the answer prompt handles off-topic questions and anything subtler.
@@ -50,7 +51,7 @@ Drafts never reach the model, even in dev, so it says it doesn't know instead of
 - **Order matters in `show`:** the bubble exists only after the open render commits, so it uses `flushSync`, then focuses and summons the pet. On close, focus returns to whatever opened it; the launcher re-mounts as a new element, so it's focused by ref.
 - `show` is reached through a ref because window events (the pet's invite, the paw menu) call it from outside React.
 - Following a link in a reply closes the chat on mobile, where it covers the page.
-- Starters show until the first question. Picking one removes the buttons, so focus moves to the input.
+- `suggest`: starters first, then the answer's follow-ups; starters again if it had none or the visitor changed page; nothing while an answer is coming or after an error. Picking one removes the buttons, so focus moves to the input.
 - `PetBubble` shows only the newest exchange, like a speech bubble; the server still has the full history. `Pet.tsx` finds it by `data-assistant-bubble` and sets its position, `data-side` and `--tail-x` every frame; until then it waits in the corner.
 - The pet's fixed lines are picked in the event handler, so renders stay pure.
 - `useAssistantChat`: `pending` lasts until the whole answer is on screen, so Stop and `aria-busy` cover the reveal. Stopped on purpose: keep what's shown and say nothing. Broken off: show everything that arrived, then the error. Only `ChatError` messages are safe to show. `error` messages are never saved.

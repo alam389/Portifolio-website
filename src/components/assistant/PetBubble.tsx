@@ -4,13 +4,13 @@ import { X } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
 import { relayHello, relayLine } from "@/components/pet/speech";
 import type { SpeciesName } from "@/components/pet/sprites";
-import { Composer, Linkified, Starters, Thinking, iconButton } from "./parts";
+import { Composer, Linkified, Suggestions, Thinking, iconButton } from "./parts";
 import type { AssistantChatState } from "./useAssistantChat";
 
 export default function PetBubble({
   chat,
   species,
-  starters,
+  suggestions,
   privacyNote,
   inputRef,
   onClose,
@@ -18,7 +18,7 @@ export default function PetBubble({
 }: {
   chat: AssistantChatState;
   species: SpeciesName;
-  starters: string[];
+  suggestions: string[];
   privacyNote: string;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onClose: () => void;
@@ -31,7 +31,7 @@ export default function PetBubble({
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [answer?.content]);
+  }, [answer?.content, suggestions.length]);
 
   const ask = (text: string) =>
     void send(text, {
@@ -67,16 +67,7 @@ export default function PetBubble({
           className="max-h-[min(18rem,45vh)] overflow-y-auto overscroll-contain px-4 pb-3 text-sm leading-relaxed"
         >
           {!question ? (
-            <>
-              <p className="text-foreground/85">{relayHello(species)}</p>
-              <Starters
-                starters={starters}
-                onPick={(s) => {
-                  inputRef.current?.focus();
-                  ask(s);
-                }}
-              />
-            </>
+            <p className="text-foreground/85">{relayHello(species)}</p>
           ) : (
             <>
               <p className="font-mono text-[11px] text-muted">
@@ -98,6 +89,13 @@ export default function PetBubble({
               )}
             </>
           )}
+          <Suggestions
+            suggestions={suggestions}
+            onPick={(s) => {
+              inputRef.current?.focus();
+              ask(s);
+            }}
+          />
         </div>
 
         <Composer

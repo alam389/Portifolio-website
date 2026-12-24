@@ -1,5 +1,6 @@
 import { NextResponse, after, type NextRequest } from "next/server";
 import { ASIDE_SEP, parseRelayed, splitAside } from "@/lib/assistant/aside";
+import { parseFollowUps, splitFollowUps } from "@/lib/assistant/followUps";
 import { refuseReason, type ChatMessage } from "@/lib/assistant/guard";
 import { MAX_MESSAGE } from "@/lib/assistant/limits";
 import { loadHistory, modelCallsSince, recordStream, saveChat, type ChatRecord } from "@/lib/assistant/log";
@@ -97,10 +98,11 @@ export async function POST(req: NextRequest) {
       : prefix
         ? answer.pipeThrough(prepend(prefix))
         : answer;
-    const { stream, finished } = recordStream(relayed, req.signal);
+    const { stream, finished } = recordStream(relayed.pipeThrough(splitFollowUps(question)), req.signal);
     after(async () => {
       const { text, complete } = await finished;
-      const { aside, answer } = prefix ? parseRelayed(text) : { aside: null, answer: text };
+      const { answer: said } = parseFollowUps(text);
+      const { aside, answer } = prefix ? parseRelayed(said) : { aside: null, answer: said };
       await saveChat({
         ...base,
         ...sent,
