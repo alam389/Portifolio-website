@@ -33,6 +33,8 @@ EXAGGERATION = 6
 SEABED = 0.0025
 EDGE_DEG = 0.9
 BLEND_DEG = 2.0
+SMALL_LAKE_KM2 = 15_000
+LAKE_RIM_KM = 2.5
 GRID = 32768
 
 WORLD = {
@@ -262,6 +264,8 @@ class Terrain:
 
         n = spec["upscale"]
         metres = upsample(metres, n)
+        lakes = water & (components(water, area, self.wrap) < SMALL_LAKE_KM2)
+        lakes = upsample(grow(lakes, 1, self.wrap).astype(np.float32), n) > 0.5
         land = upsample(gauss((~water).astype(np.float32), spec["mask_px"], self.wrap), n) > 0.5
         h, w = land.shape
         self.lat = south + (np.arange(h) + 0.5) * (north - south) / h
@@ -276,12 +280,20 @@ class Terrain:
         shore -= np.sign(shore) * self.km_y / 2
         shore = gauss(shore.astype(np.float32), spec["coast_px"], self.wrap)
 
-        t = np.clip(shore / spec["shoulder_km"], 0, 1)
+        # Small lakes lie flat in the plain: a narrow rim in the mesh, none in the
+        # shading. A full shoulder down to sea level makes them look like craters.
+        rim = max(LAKE_RIM_KM, self.km_y)
+        to_lake = distance_km(~land & lakes, self.km_x, self.km_y, 16, self.wrap)
+        to_sea = distance_km(~land & ~lakes, self.km_x, self.km_y, 16, self.wrap)
+        by_lake = to_lake < to_sea
+        coast = np.where(by_lake, np.clip(to_sea, 0, 200), shore)
+        t = np.clip(coast / spec["shoulder_km"], 0, 1)
         shoulder = np.sin(t * np.pi / 2)
         rise = t * t * (3 - 2 * t)
-        ground = (LAND + SHORE) * shoulder + metres * EXAGGERATION / EARTH_M * rise
+        self.filled = ((LAND + SHORE) * shoulder + metres * EXAGGERATION / EARTH_M * rise).astype(np.float32)
+        ground = self.filled * np.where(by_lake, np.clip(shore / rim, 0, 1), 1)
         # Same slope either side of the waterline, or the outline follows the grid.
-        slope = (LAND + SHORE) * np.pi / 2 / spec["shoulder_km"]
+        slope = np.where(by_lake, self.filled / rim, (LAND + SHORE) * np.pi / 2 / spec["shoulder_km"])
         depth = np.clip(-shore * slope, 0, SEABED)
         self.shore = shore
         self.height = np.where(shore > 0, ground, -depth).astype(np.float32)
@@ -290,8 +302,8 @@ class Terrain:
             self.blend(world)
 
     def surface(self):
-        """Normal (east, north) and occlusion of the land with the sea filled in."""
-        top = np.maximum(self.height, 0) * EARTH_KM
+        """Normal (east, north) and occlusion of the land, with the sea and small lakes filled in."""
+        top = np.maximum(self.filled, 0) * EARTH_KM
         p = pad(top, 1, 1, self.wrap)
         gx = (p[:, 2:] - p[:, :-2]) / (2 * self.km_x)
         p = pad(top, 1, 0, False)

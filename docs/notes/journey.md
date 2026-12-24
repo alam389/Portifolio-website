@@ -22,13 +22,16 @@ Plain maths: no React, DOM or three.js. Angles in degrees unless noted.
 
 ## Region patches
 - A patch starts loading when the camera's target is within `PATCH_LOAD_DEG` of its region and fades in as the camera settles into a close-up inside it.
-- **Only patches that have loaded (`ready`) may fade in and hide the global mesh**, so a region never goes missing while loading. If a patch fails, the global mesh keeps covering it.
+- **Only patches whose mesh and surface map have both loaded (`ready`) may fade in and hide the global mesh**, so a region never goes missing while loading. If a patch fails, the global mesh keeps covering it.
 - `hole` is the patch fading in most; the global mesh hides under it.
 
 ## Globe (`JourneyGlobe.tsx`)
-- Matte clay: the land is modelled in Blender (see below), the ocean is a plain sphere of radius 1, and both use Lambert materials with tone mapping off (`flat`).
+- Matte clay: the land is modelled in Blender (see below) and the ocean is a plain sphere of radius 1. `globeClay.ts` shades both with one shader (`WORLD`, `PATCH`, `OCEAN`) and has its own light, so there are no scene lights.
+- Each mesh comes with a surface map: fine normals that replace the mesh's own, plus baked occlusion. Occlusion darkens the fill light more than the key, so creases gain depth without going black. The ocean reads it too, for soft shading along coasts.
+- Longitude jumps at ±180°, so the shader passes texture gradients by hand; otherwise a seam shows there.
+- Close-ups fade toward the page colour with distance, so the horizon recedes.
 - `PALETTE` has a light and a dark set, so the heading stays readable on the light theme.
-- The key light follows the camera, from the upper left, so the lit side always faces the reader.
+- The key light follows the camera, from the upper left, and drops lower in close-ups so relief casts shape.
 - `LAND_HEIGHT` and `EXAGGERATION` place pins and arcs on the land. **They must match the heights in `scripts/build-clay-globe.py`.**
 - The global mesh and a patch cross-fade by screen-space dithering. The global mesh drops out a degree further in than the patch starts, so the edge band overlaps instead of leaving holes.
 - `View` is a plain object, not React state, because `useFrame` writes it many times a second.
@@ -39,11 +42,14 @@ Plain maths: no React, DOM or three.js. Angles in degrees unless noted.
 - Reduced motion freezes the active pin's ring mid-expansion.
 
 ## Clay meshes (`scripts/build-clay-globe.py`)
-- Runs in Blender without its window and writes `public/globe/clay/`: `world.glb` and one patch per region in the manifest.
+- Runs in Blender without its window (and needs `node` for one image) and writes `public/globe/clay/`: a mesh and a surface map for the world and for each region in the manifest.
 - Its inputs are the relief and elevation images in `public/globe/`; the site itself only fetches the manifest and the meshes.
 - **`generate-globe-data.mjs` empties `public/globe/`, so run the Blender script after it.**
-- Coasts are a blurred land mask: water vertices sit below the ocean sphere, which gives a smooth shoreline, and land rises in a rounded shoulder. Vertex colors carry a baked cavity shade.
-- Patch edges blend into the global mesh's heights over `BLEND_DEG`, so there is no step at the seam.
+- Water vertices sit below the ocean sphere, which gives a smooth shoreline, and land rises in a rounded shoulder. Rivers and ponds are filled in.
+- Small lakes are left out of the shading and get only a narrow rim in the mesh. With a full shoulder they looked like craters.
+- Elevation is smoothed only where it is quieter than its own noise, so plains are clean and ridges stay sharp.
+- The exporter rounds positions to 12 bits by default, which made coasts jagged; the script raises it to 17.
+- Heights and surface maps match the world's near a patch's edge, then ease into their own over `BLEND_DEG`, so there is no seam.
 
 ## Terrain data (`src/lib/globe.ts`)
 - Longitude 0 faces +z.
