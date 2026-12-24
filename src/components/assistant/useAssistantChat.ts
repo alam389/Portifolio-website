@@ -95,7 +95,7 @@ export function useAssistantChat() {
       pacer.end();
       await revealed;
       if (controller.signal.aborted) throw new DOMException("Stopped", "AbortError");
-      if (!shown) mood("idle");
+      mood(shown ? "done" : "idle");
       const { followUps } = parseFollowUps(tail ?? "");
       if (followUps.length) setMessages((ms) => [...ms.slice(0, -1), { ...ms[ms.length - 1], followUps }]);
     } catch (err) {

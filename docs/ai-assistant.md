@@ -33,7 +33,7 @@ visitor question
 
 ## The pet's voice
 
-When the pet relays the chat, the request carries `pet`, and the prompt gets that pet's soul (`src/components/pet/souls/<pet>.md`). The pet tells the whole answer in its own voice. The risk is a pet that bends facts, so the voice may change the wording only. With the pet off, the assistant speaks plainly.
+When the pet relays the chat, the request carries `pet`, and the prompt gets that pet's soul (`src/components/pet/souls/<pet>.md`). The pet tells the whole answer in its own voice. The risk is a pet that bends facts, so the voice may change the wording only. With the pet off, the assistant speaks plainly. The pet also meows or barks along while an answer types out (`docs/notes/pet.md`, Sound).
 
 Changed 2026-12-24. Before, the pet wrote only a one-line aside above an answer in the assistant's voice. Every reply then had the same three parts (reaction, paragraph, sign-off), which sounded like a script, so the aside is gone.
 

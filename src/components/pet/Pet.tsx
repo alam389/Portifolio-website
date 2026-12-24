@@ -32,6 +32,7 @@ import {
   type Theme,
 } from "./sprites";
 import { trackSurfaces } from "./surfaces";
+import { finishTalking, hush, playVoice, primeVoice, startTalking } from "./voice";
 
 const REMARK_GAP_MS = 14000;
 const PERCH_SECONDS = 2.5;
@@ -55,10 +56,12 @@ export default function Pet({
   species,
   coat,
   talk,
+  sound,
 }: {
   species: SpeciesName;
   coat: string;
   talk: boolean;
+  sound: boolean;
 }) {
   const reduced = useReducedMotion();
   const path = usePathname();
@@ -67,6 +70,11 @@ export default function Pet({
   useEffect(() => {
     talkRef.current = talk;
   }, [talk]);
+  const soundRef = useRef(sound);
+  useEffect(() => {
+    soundRef.current = sound;
+    if (!sound) hush();
+  }, [sound]);
   const onRoute = useRef<(path: string) => void>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const bubbleText = useRef<HTMLSpanElement>(null);
@@ -200,6 +208,13 @@ export default function Pet({
       noticed = { why, at: now + delay, lookAt };
     };
 
+    const prime = () => {
+      if (soundRef.current) primeVoice(species);
+    };
+    const voice = () => {
+      if (soundRef.current) void playVoice(species);
+    };
+
     let nearSince: number | null = null;
     let pats = engine.patted;
     let pageSince = 0;
@@ -221,6 +236,7 @@ export default function Pet({
       if (p && nearSince !== null && now - nearSince > LINGER_MS) notice("near", 0, p.x);
       if (engine.patted !== pats) {
         pats = engine.patted;
+        voice();
         notice("pat", 1300);
       }
       if (!readNoticed && scrolledAt !== null && now - scrolledAt > READING_MS && now - pageSince > SETTLED_MS) {
@@ -357,7 +373,10 @@ export default function Pet({
 
     const detachGestures = attachGestures(el, ballEl, engine);
     const throwBall = () => engine.throwBall();
-    const pat = () => engine.pet();
+    const pat = () => {
+      prime();
+      engine.pet();
+    };
     const feed = () => engine.feed(food.frame[0].length);
     const summon = () => {
       assistantBubble = document.querySelector<HTMLElement>(ASSISTANT_BUBBLE_SELECTOR);
@@ -376,6 +395,7 @@ export default function Pet({
     const onPetLeave = () => {
       petHover = false;
     };
+    el.addEventListener("pointerup", prime);
     el.addEventListener("pointerenter", onPetEnter);
     el.addEventListener("pointerleave", onPetLeave);
     const onInviteEnter = () => {
@@ -391,9 +411,17 @@ export default function Pet({
     inviteEl?.addEventListener("blur", onInviteLeave);
     const dismiss = () => {
       assistantBubble = null;
+      hush();
       engine.dismiss();
     };
-    const mood = (e: Event) => engine.react((e as CustomEvent<AssistantMood>).detail);
+    const mood = (e: Event) => {
+      const { detail } = e as CustomEvent<AssistantMood>;
+      if (detail === "done") return finishTalking();
+      engine.react(detail);
+      if (detail === "thinking") prime();
+      if (detail === "answered" && soundRef.current) void startTalking(species);
+      if (detail === "idle") hush();
+    };
     summon();
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.closest("input, textarea, [contenteditable]");
@@ -411,7 +439,10 @@ export default function Pet({
         raf = requestAnimationFrame(tick);
         if (awayAt !== null && now - awayAt > AWAY_MS) notice("back", 800);
         awayAt = null;
-      } else awayAt = now;
+      } else {
+        awayAt = now;
+        hush();
+      }
     };
     const onScroll = () => {
       scrolledAt = performance.now();
@@ -437,6 +468,7 @@ export default function Pet({
     return () => {
       cancelAnimationFrame(raf);
       onRoute.current = null;
+      hush();
       themeWatch.disconnect();
       detachGestures();
       page.dispose();
@@ -447,6 +479,7 @@ export default function Pet({
       removeEventListener(ASSISTANT_SUMMON_EVENT, summon);
       removeEventListener(ASSISTANT_DISMISS_EVENT, dismiss);
       removeEventListener(ASSISTANT_MOOD_EVENT, mood);
+      el.removeEventListener("pointerup", prime);
       el.removeEventListener("pointerenter", onPetEnter);
       el.removeEventListener("pointerleave", onPetLeave);
       inviteEl?.removeEventListener("click", onInvite);

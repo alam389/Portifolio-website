@@ -13,4 +13,4 @@ export const ASSISTANT_SUMMON_EVENT = "pet:assistant-summon";
 export const ASSISTANT_DISMISS_EVENT = "pet:assistant-dismiss";
 
 export const ASSISTANT_MOOD_EVENT = "pet:assistant-mood";
-export type AssistantMood = "thinking" | "answered" | "idle";
+export type AssistantMood = "thinking" | "answered" | "done" | "idle";
