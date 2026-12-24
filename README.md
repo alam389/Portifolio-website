@@ -1,6 +1,6 @@
 # Anthony Lam: portfolio
 
-Personal portfolio built with Next.js 16 (App Router), React 19, TypeScript and Tailwind CSS v4. A quiet editorial design with a sidebar rail, a Fraunces and Geist type pairing, a dark theme by default (with a light toggle), a three.js particle-terrain globe for the Journey page, and a small pixel pet that wanders the site.
+Personal portfolio built with Next.js 16 (App Router), React 19, TypeScript and Tailwind CSS v4. A quiet editorial design with a sidebar rail, a Fraunces and Geist type pairing, a dark theme by default (with a light toggle), a three.js matte clay globe for the Journey page, and a small pixel pet that wanders the site.
 
 ## Getting started
 
