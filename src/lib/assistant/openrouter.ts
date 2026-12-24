@@ -1,8 +1,6 @@
-import type { ChatMessage, DecisionRequest, DecisionResponse } from "./route";
+import type { ChatMessage } from "./guard";
 
 const BASE = "https://openrouter.ai/api/v1";
-
-const DECIDE_TIMEOUT_MS = 3000;
 
 function headers(key: string) {
   return {
@@ -12,30 +10,19 @@ function headers(key: string) {
   };
 }
 
-export async function decide(body: DecisionRequest, key: string): Promise<DecisionResponse> {
-  const res = await fetch(`${BASE}/systemone`, {
-    method: "POST",
-    headers: headers(key),
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(DECIDE_TIMEOUT_MS),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Jev ${res.status}: ${await res.text()}`);
-  return (await res.json()) as DecisionResponse;
-}
-
 export async function streamAnswer(opts: {
   key: string;
-  model: string;
+  models: string[];
   system: string;
   messages: ChatMessage[];
   signal: AbortSignal;
+  onModel?: (model: string) => void;
 }): Promise<ReadableStream<Uint8Array>> {
   const res = await fetch(`${BASE}/chat/completions`, {
     method: "POST",
     headers: headers(opts.key),
     body: JSON.stringify({
-      model: opts.model,
+      models: opts.models,
       stream: true,
       max_tokens: 1024,
       reasoning: { effort: "low", exclude: true },
@@ -45,23 +32,26 @@ export async function streamAnswer(opts: {
     cache: "no-store",
   });
   if (!res.ok || !res.body) throw new Error(`Answer model ${res.status}: ${await res.text()}`);
-  return res.body.pipeThrough(sseToText());
+  return res.body.pipeThrough(sseToText(opts.onModel));
 }
 
-export function sseToText(): TransformStream<Uint8Array, Uint8Array> {
+export function sseToText(onModel?: (model: string) => void): TransformStream<Uint8Array, Uint8Array> {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let buffer = "";
+  let served = "";
 
   const handle = (line: string, out: TransformStreamDefaultController<Uint8Array>) => {
     if (!line.startsWith("data:")) return;
     const data = line.slice(5).trim();
     if (!data || data === "[DONE]") return;
     const event = JSON.parse(data) as {
+      model?: string;
       error?: { message?: string };
       choices?: { delta?: { content?: string } }[];
     };
     if (event.error) throw new Error(event.error.message ?? "Stream error");
+    if (event.model && event.model !== served) onModel?.((served = event.model));
     const text = event.choices?.[0]?.delta?.content;
     if (text) out.enqueue(encoder.encode(text));
   };

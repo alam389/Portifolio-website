@@ -3,15 +3,24 @@
 `docs/ai-assistant.md` has the design and decisions. This is what to know when changing the code.
 
 ## Response format
-The body is plain text: `aside RS answer`, where RS is `ASIDE_SEP` (`\u001e`).
+The body is plain text: `aside RS answer US question\nquestion…`, where RS is `ASIDE_SEP` (`\u001e`) and US is `FOLLOW_SEP` (`\u001f`).
 - The aside part exists only when a pet relays the chat, and then always, even if empty (then the bubble uses a fixed line from `speech.ts`). A pet whose soul can't be read gets the empty one too. A reply with no separator is treated as all answer.
-- The model writes `aside`, `---`, answer. `splitAside` converts that while streaming.
+- The model writes `aside`, `---`, answer, `+++`, questions. `splitAside` and `splitFollowUps` convert that while streaming.
 - `splitAside`: no delimiter within `MAX_PREFIX` characters means the model skipped the aside. A one-line reply with no delimiter is the answer, not an aside. Blank lines after the delimiter are dropped even if they arrive in a later chunk.
 - `cleanAside` drops anything long or that could be a fact (digits, links, emails): the pet must never state things about Anthony.
+- `splitFollowUps` holds back a chunk's end while it could still become the delimiter (`MAYBE_DELIMITER`). `BARE_DELIMITER` is the model stopping right after it.
 - `sseToText` keeps `choices[0].delta.content`, ignores comments (OpenRouter's keep-alives) and `[DONE]`, and errors on an in-band `error` event.
 
 ## Client-safe files
-`limits.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
+`limits.ts`, `followUps.ts`, `starters.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `startersFor` takes the starters as arguments for that reason. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
+
+## Guard (`guard.ts`)
+There is no router: every section goes in the prompt, and one model answers. `refuseReason` only catches the obvious in code, before any model call; the answer prompt handles off-topic questions and anything subtler.
+- `obviouslyNonsense`: no letters or digits in any script ("???", emoji only).
+- `looksLikeInjection`: the classic "ignore your instructions" and "reveal your prompt" phrasings. Keep it narrow, since it refuses outright and visitors may ask real questions about prompts or instructions.
+
+## Page context (`page.ts`)
+The path comes from the browser, so it's only used to look a page up; what reaches the model is written there or comes from `src/data`. `detail` is the facts about the one thing the page shows, and `section` is the section that already includes them, so `systemPrompt` doesn't send them twice. Papers have no `section` because the interests section only has the overview.
 
 ## Facts (`serialize.ts`)
 Drafts never reach the model, even in dev, so it says it doesn't know instead of repeating a placeholder. First-person accounts are preferred over highlights. `src/data` is static, so the route serializes once per server instance.
@@ -19,7 +28,13 @@ Drafts never reach the model, even in dev, so it says it doesn't know instead of
 ## Limits
 - `rateLimit.ts` is in memory, per server instance: a speed bump on serverless, not a hard cap. Move to Upstash if abuse shows up in the bill. Denied hits aren't recorded.
 - `HOURLY_CAP` and `DAILY_CAP` are counted in the database, so all instances share them. If they can't be counted, chat isn't blocked. The real backstop is the credit limit on the OpenRouter key.
-- Env: `OPENROUTER_API_KEY` is required; `ASSISTANT_MODEL` overrides the model. `reasoning` is low and excluded: a chat reply doesn't need it.
+- Env: `OPENROUTER_API_KEY` is required; `ASSISTANT_MODEL` overrides the models, comma-separated and in order. `reasoning` is low and excluded: a chat reply doesn't need it.
+
+## Models and fallback
+- The route sends OpenRouter a `models` list. If one is rate-limited or down, OpenRouter tries the next. Free models share an upstream pool that is often overloaded ("temporarily rate-limited upstream"), so one alone isn't reliable.
+- Tested 2026-12-24 with the real prompt: `nemotron-3.5-super-vl:free` answered well but took 14 to 17s to start. GLM and Gemma were rate-limited, `nemotron-3-ultra` returned 404, and `nemotron-3.5-lightning` timed out. A model being listed as free doesn't mean it works.
+- **Keep every entry `:free` unless you mean to pay:** falling back to a paid model is billed at its price.
+- `onModel` reports which model answered, and that's what `twin_chats.model` stores.
 
 ## Saving (`log.ts`, `visit.ts`)
 - `twin_chats` is the log, the assistant's memory and the spend meter. The browser sends only the new question; history is read back from the table, so a visitor can't forge past replies.
@@ -36,7 +51,7 @@ Drafts never reach the model, even in dev, so it says it doesn't know instead of
 - **Order matters in `show`:** the bubble exists only after the open render commits, so it uses `flushSync`, then focuses and summons the pet. On close, focus returns to whatever opened it; the launcher re-mounts as a new element, so it's focused by ref.
 - `show` is reached through a ref because window events (the pet's invite, the paw menu) call it from outside React.
 - Following a link in a reply closes the chat on mobile, where it covers the page.
-- Starters show until the first question. Picking one removes the buttons, so focus moves to the input.
+- `suggest`: starters first, then the answer's follow-ups; starters again if it had none or the visitor changed page; nothing while an answer is coming or after an error. Picking one removes the buttons, so focus moves to the input.
 - `PetBubble` shows only the newest exchange, like a speech bubble; the server still has the full history. `Pet.tsx` finds it by `data-assistant-bubble` and sets its position, `data-side` and `--tail-x` every frame; until then it waits in the corner.
 - The pet's fixed lines are picked in the event handler, so renders stay pure.
 - `useAssistantChat`: `pending` lasts until the whole answer is on screen, so Stop and `aria-busy` cover the reveal. Stopped on purpose: keep what's shown and say nothing. Broken off: show everything that arrived, then the error. Only `ChatError` messages are safe to show. `error` messages are never saved.

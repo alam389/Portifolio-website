@@ -1,4 +1,4 @@
-import type { ChatMessage } from "./route";
+import type { ChatMessage } from "./guard";
 
 const HISTORY_TURNS = 6;
 const MAX_PAST_ANSWER = 4000;

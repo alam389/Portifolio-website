@@ -240,6 +240,7 @@ export interface AssistantFact {
 export interface Assistant {
   greeting: string;
   starters: string[];
+  pageStarters: Record<string, string[]>;
   privacyNote: string;
   voice: string[];
   offLimits: string[];
