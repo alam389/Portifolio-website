@@ -6,7 +6,6 @@ import AskAssistantButton from "@/components/assistant/AskAssistantButton";
 import DecisionLog from "@/components/DecisionLog";
 import { projects, projectStatusLabel } from "@/data";
 
-// Only projects with an architecture diagram get a page for now.
 const diagrammed = projects.filter((p) => p.architecture);
 
 export const dynamicParams = false;
@@ -94,7 +93,6 @@ export default async function ProjectPage({ params }: Props) {
         </section>
       )}
 
-      {/* The diagram and its decisions are one chapter: how one part of the project works. */}
       <section className="mt-14">
         <h2 className="text-xl font-semibold tracking-tight">
           {project.architecture.title ?? "How it works"}

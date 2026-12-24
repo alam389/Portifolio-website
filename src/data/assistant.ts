@@ -2,10 +2,6 @@ import type { Assistant } from "./types";
 
 const MOCK = "Placeholder. Write the real answer or delete.";
 
-// What the AI assistant knows beyond the rest of src/data. Questions are common
-// ones visitors ask; the answers are Anthony's to write. Draft entries are
-// dropped in production, so the assistant says it doesn't know instead.
-
 export const assistant: Assistant = {
   greeting:
     "Hi, I'm Anthony's assistant. I know his work, projects and story from this site. Ask me anything about him.",

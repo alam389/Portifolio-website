@@ -1,9 +1,5 @@
 import type { SpeciesSprites } from "./types";
 
-// Tabby cat, fills only (the outline is added at load). b fur, s stripe,
-// d belly shade, S far-side legs (unoutlined), w cream (muzzle, paws, eye
-// shine), e eye, z closed eye, p nose and inner ear, k cheek blush,
-// o interior line.
 export const cat: SpeciesSprites = {
   variants: {
     ginger: {

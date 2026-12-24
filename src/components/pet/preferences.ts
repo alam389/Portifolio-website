@@ -5,14 +5,12 @@ export interface PetPreference {
   species: SpeciesName;
   coat: string;
   enabled: boolean;
-  /** Whether it speaks in bubbles. */
   talk: boolean;
 }
 
 const KEY = "pet";
 const FALLBACK: PetPreference = { species: "cat", coat: defaultCoat("cat"), enabled: true, talk: true };
 
-/** Reject anything that isn't a known species and one of its coats. */
 function valid(species: unknown, coat: unknown): { species: SpeciesName; coat: string } | null {
   const s = SPECIES_NAMES.find((n) => n === species);
   if (!s) return null;
@@ -29,7 +27,6 @@ function parse(raw: string | null): PetPreference {
   }
 }
 
-// Where the choice lives when storage is blocked, so it still applies this visit.
 let memory: string | null = null;
 
 function read(): string | null {
@@ -40,7 +37,6 @@ function read(): string | null {
   }
 }
 
-// ?pet=dog&coat=black overrides the saved choice, for demos and links.
 function withUrl(pref: PetPreference): PetPreference {
   const params = new URLSearchParams(location.search);
   const pick = valid(params.get("pet"), params.get("coat"));
@@ -50,7 +46,6 @@ function withUrl(pref: PetPreference): PetPreference {
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-// useSyncExternalStore needs a stable snapshot until something changes.
 let cache: { key: string; value: PetPreference } | null = null;
 function snapshot(): PetPreference {
   const raw = read();
@@ -68,12 +63,10 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** The visitor's pet: species, coat and whether it's shown. Defaults to the cat. */
 export function usePetPreference(): PetPreference {
   return useSyncExternalStore(subscribe, snapshot, () => FALLBACK);
 }
 
-/** Save a change; every mounted `usePetPreference` updates. */
 export function setPetPreference(change: Partial<PetPreference>) {
   const next = { ...parse(read()), ...change };
   const pick = valid(next.species, next.coat) ?? FALLBACK;
@@ -81,7 +74,6 @@ export function setPetPreference(change: Partial<PetPreference>) {
   try {
     localStorage.setItem(KEY, memory);
   } catch {
-    // Storage blocked: the choice just won't outlive this page.
   }
   emit();
 }

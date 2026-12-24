@@ -1,31 +1,16 @@
 import type { ChatMessage } from "./route";
 
-// The `twin_chats` table in Supabase: each exchange is saved there, so Anthony
-// can see what visitors ask and spot bad answers or misroutes, and it's also
-// the assistant's memory (a session's history is rebuilt from it, never taken from
-// the browser) and its spend meter (a global cap on model calls). Server only:
-// it uses the secret key, and the table has RLS on with no policies and no
-// grants to the public roles. No IPs; the only browser details are the
-// referring domain and utm_source. Saving never breaks a chat: failures are
-// logged and dropped, and nothing is saved without the Supabase env vars.
-
-/** Past exchanges sent back to the model as context. */
 const HISTORY_TURNS = 6;
-/** Longest past answer sent back as context. */
 const MAX_PAST_ANSWER = 4000;
-/** Reads are on the request path: give up quickly and carry on without them. */
 const READ_TIMEOUT_MS = 1500;
 
 export interface ChatRecord {
   conversation_id: string;
   page: string | null;
-  /** The referring site's domain, never the full URL. */
   referrer: string | null;
   utm_source: string | null;
-  /** The pet that relayed the chat, if one did. */
   pet: string | null;
   question: string;
-  /** The pet's aside before the answer, when the model wrote a usable one. */
   aside?: string | null;
   answer: string | null;
   outcome: "answered" | "refused" | "stopped" | "failed";
@@ -49,10 +34,6 @@ export interface PastTurn {
   outcome: ChatRecord["outcome"];
 }
 
-/**
- * A session's recent exchanges as chat messages, oldest first. Only real
- * answers count: refusals and failures add nothing a follow-up needs.
- */
 export function historyFrom(rows: PastTurn[]): ChatMessage[] {
   return rows
     .filter((r) => (r.outcome === "answered" || r.outcome === "stopped") && r.answer?.trim())
@@ -62,7 +43,6 @@ export function historyFrom(rows: PastTurn[]): ChatMessage[] {
     ]);
 }
 
-/** The session's recent history from the database; empty if there's none or it can't be read. */
 export async function loadHistory(conversationId: string): Promise<ChatMessage[]> {
   const db = supabase();
   if (!db) return [];
@@ -86,10 +66,6 @@ export async function loadHistory(conversationId: string): Promise<ChatMessage[]
   }
 }
 
-/**
- * Model calls (answers, stopped answers and failures; refusals cost nothing)
- * across every visitor since `since`. Null when it can't be counted.
- */
 export async function modelCallsSince(since: Date): Promise<number | null> {
   const db = supabase();
   if (!db) return null;
@@ -105,7 +81,6 @@ export async function modelCallsSince(since: Date): Promise<number | null> {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
       cache: "no-store",
     });
-    // "0-41/42", or "*/0" when there are none.
     const total = res.headers.get("content-range")?.split("/")[1];
     if (!res.ok || total === undefined || !/^\d+$/.test(total)) throw new Error(`count ${res.status}`);
     return Number(total);
@@ -131,11 +106,6 @@ export async function saveChat(record: ChatRecord): Promise<void> {
   }
 }
 
-/**
- * Passes an answer stream through untouched while keeping a copy, and settles
- * once it's over: `complete` when it ran to the end, or not when the visitor
- * left or stopped it (`signal` aborted) partway.
- */
 export function recordStream(
   stream: ReadableStream<Uint8Array>,
   signal: AbortSignal,

@@ -8,7 +8,6 @@ export interface Day {
   level: 0 | 1 | 2 | 3 | 4;
 }
 
-// GitHub's greens; level 0 stays neutral so it works on both themes.
 const LEVEL_CLASS = [
   "bg-foreground/[0.06]",
   "bg-[#0e4429] light:bg-[#9be9a8]",
@@ -21,8 +20,8 @@ const ROWS = 7;
 const SIZE = 11;
 const GAP = 3;
 const PITCH = SIZE + GAP;
-const SPEED = 14; // cells per second
-const PAUSE = 2.5; // seconds the board stays eaten before refilling
+const SPEED = 14;
+const PAUSE = 2.5;
 
 export default function ContributionGraph({ cells }: { cells: (Day | null)[] }) {
   const cellRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -35,9 +34,6 @@ export default function ContributionGraph({ cells }: { cells: (Day | null)[] }) 
     if (!wrap || !pac) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    // Smart path: hop to the cheapest remaining active cell (nearest, with a
-    // penalty for doubling back), taking whichever L-shaped route crosses the
-    // most uneaten cells on the way.
     const pending = new Set<number>();
     cells.forEach((d, i) => d && d.level > 0 && pending.add(i));
     const path: { x: number; y: number; index: number }[] = [];

@@ -1,17 +1,13 @@
 import type { ChatMessage, DecisionRequest, DecisionResponse } from "./route";
 
-// Both models go through OpenRouter on one key: Jev via its System One
-// endpoint, the answer model via chat completions. Plain fetch, no SDK.
 const BASE = "https://openrouter.ai/api/v1";
 
-/** Jev's per-call timeout; past it the route falls back to every section. */
 const DECIDE_TIMEOUT_MS = 3000;
 
 function headers(key: string) {
   return {
     Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
-    // Optional OpenRouter attribution headers.
     "X-Title": "Anthony Lam portfolio assistant",
   };
 }
@@ -28,7 +24,6 @@ export async function decide(body: DecisionRequest, key: string): Promise<Decisi
   return (await res.json()) as DecisionResponse;
 }
 
-/** Streams the answer as plain UTF-8 text. Throws before streaming if the request fails. */
 export async function streamAnswer(opts: {
   key: string;
   model: string;
@@ -43,7 +38,6 @@ export async function streamAnswer(opts: {
       model: opts.model,
       stream: true,
       max_tokens: 1024,
-      // A chat reply doesn't need deep reasoning; keep it fast and out of the output.
       reasoning: { effort: "low", exclude: true },
       messages: [{ role: "system", content: opts.system }, ...opts.messages],
     }),
@@ -54,11 +48,6 @@ export async function streamAnswer(opts: {
   return res.body.pipeThrough(sseToText());
 }
 
-/**
- * OpenAI-style server-sent events to plain text: keeps each chunk's
- * `choices[0].delta.content`, drops comments (OpenRouter's keep-alives) and
- * `[DONE]`, and errors the stream on an in-band `error` event.
- */
 export function sseToText(): TransformStream<Uint8Array, Uint8Array> {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();

@@ -7,11 +7,9 @@ import { interestIntros } from "@/data";
 export const metadata: Metadata = { title: "Interests | Anthony Lam" };
 
 export default function Interests() {
-  // Sections with nothing live (all drafts, in production) drop out.
   const shown = interestSections.filter(hasContent);
   const reading = shown.filter((s) => s.layout === "index");
   const hobbies = shown.filter((s) => s.layout === "gallery");
-  // A lone section gets a longer preview, so the overview isn't just a doorway.
   const max = shown.length === 1 ? 5 : 3;
 
   return (

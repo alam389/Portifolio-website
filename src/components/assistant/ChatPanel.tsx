@@ -5,10 +5,6 @@ import { useEffect, useRef, type RefObject } from "react";
 import { Composer, Linkified, Starters, Thinking, iconButton } from "./parts";
 import type { AssistantChatState } from "./useAssistantChat";
 
-/**
- * The assistant as a plain chat panel, for when the pet is turned off: a
- * full-screen sheet on mobile, a corner panel from md up.
- */
 export default function ChatPanel({
   chat,
   greeting,
@@ -29,7 +25,6 @@ export default function ChatPanel({
   const { messages, pending, send, stop } = chat;
   const log = useRef<HTMLDivElement>(null);
 
-  // Keep the newest message in view as it streams in.
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [messages]);
@@ -87,7 +82,6 @@ export default function ChatPanel({
           <Starters
             starters={starters}
             onPick={(s) => {
-              // The buttons vanish once one's picked; keep focus in the panel.
               inputRef.current?.focus();
               void send(s);
             }}

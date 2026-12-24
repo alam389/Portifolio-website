@@ -5,8 +5,6 @@ import type { ReactNode } from "react";
 import { MetaList } from "@/components/interests/Items";
 import { papers } from "@/data";
 
-// Only papers with a summary get a page; drafts never ship (same rule as the
-// Interests list).
 const showDrafts = process.env.NODE_ENV !== "production";
 const summarized = papers.filter((p) => p.summary && (showDrafts || !p.draft));
 

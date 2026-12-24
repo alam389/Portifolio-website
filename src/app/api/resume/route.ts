@@ -1,9 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// The resume lives in a private Supabase bucket. This signs a short-lived URL
-// with the secret key (server only), so the key and the file's location never
-// reach the browser. Downloads redirect to the signed URL; `?view` streams the
-// PDF inline from this origin so /resume can embed it in an iframe.
 const BUCKET = "resume";
 const OBJECT = "anthony_resume.pdf";
 const FILENAME = "Anthony_Lam_Resume.pdf";

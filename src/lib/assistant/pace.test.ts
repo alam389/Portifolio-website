@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Pacer } from "./pace";
 
-/** Ticks a pacer every 50ms for `ms`, returning everything it let out. */
 function tick(pacer: Pacer, from: number, ms: number) {
   let out = "";
   for (let t = from; t <= from + ms; t += 50) out += pacer.take(t);
@@ -13,7 +12,6 @@ describe("Pacer", () => {
     const pacer = new Pacer(4);
     pacer.push("one two three four five six seven eight nine ten");
     pacer.end();
-    // The first word at once, then four a second.
     expect(pacer.take(0)).toBe("one");
     const second = tick(pacer, 50, 950);
     expect(second.trim().split(/\s+/)).toHaveLength(4);
@@ -40,7 +38,6 @@ describe("Pacer", () => {
   it("doesn't bank time spent waiting for the network", () => {
     const pacer = new Pacer(4);
     pacer.take(0);
-    // Ten seconds of silence, then a burst of text.
     pacer.take(10_000);
     pacer.push("a b c d e f g h ");
     expect(pacer.take(10_050).trim().split(/\s+/).length).toBeLessThanOrEqual(1);

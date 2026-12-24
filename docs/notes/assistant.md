@@ -1,0 +1,44 @@
+# AI assistant code notes
+
+`docs/ai-assistant.md` has the design and decisions. This is what to know when changing the code.
+
+## Response format
+The body is plain text: `aside RS answer`, where RS is `ASIDE_SEP` (`\u001e`).
+- The aside part exists only when a pet relays the chat, and then always, even if empty (then the bubble uses a fixed line from `speech.ts`). A pet whose soul can't be read gets the empty one too. A reply with no separator is treated as all answer.
+- The model writes `aside`, `---`, answer. `splitAside` converts that while streaming.
+- `splitAside`: no delimiter within `MAX_PREFIX` characters means the model skipped the aside. A one-line reply with no delimiter is the answer, not an aside. Blank lines after the delimiter are dropped even if they arrive in a later chunk.
+- `cleanAside` drops anything long or that could be a fact (digits, links, emails): the pet must never state things about Anthony.
+- `sseToText` keeps `choices[0].delta.content`, ignores comments (OpenRouter's keep-alives) and `[DONE]`, and errors on an in-band `error` event.
+
+## Client-safe files
+`limits.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
+
+## Facts (`serialize.ts`)
+Drafts never reach the model, even in dev, so it says it doesn't know instead of repeating a placeholder. First-person accounts are preferred over highlights. `src/data` is static, so the route serializes once per server instance.
+
+## Limits
+- `rateLimit.ts` is in memory, per server instance: a speed bump on serverless, not a hard cap. Move to Upstash if abuse shows up in the bill. Denied hits aren't recorded.
+- `HOURLY_CAP` and `DAILY_CAP` are counted in the database, so all instances share them. If they can't be counted, chat isn't blocked. The real backstop is the credit limit on the OpenRouter key.
+- Env: `OPENROUTER_API_KEY` is required; `ASSISTANT_MODEL` overrides the model. `reasoning` is low and excluded: a chat reply doesn't need it.
+
+## Saving (`log.ts`, `visit.ts`)
+- `twin_chats` is the log, the assistant's memory and the spend meter. The browser sends only the new question; history is read back from the table, so a visitor can't forge past replies.
+- Refusals and failures are left out of history. Refusals aren't counted as model calls.
+- Reads are on the request path, so they give up after `READ_TIMEOUT_MS` and carry on. Saving never breaks a chat, and nothing is saved without the Supabase env vars.
+- `content-range` looks like `0-41/42`, or `*/0` for none.
+- `recordStream` settles once: complete, or not if the visitor left or stopped it.
+- No IPs. `referrer` is a domain only, null for direct visits or this site. Malformed visit fields are dropped (or get a fresh ID) instead of failing the chat. The server checks `utm_source` against the same `UTM_TOKEN`.
+- The session ID lives in sessionStorage: it survives reloads and ends with the tab. If storage is blocked, each page load is its own session.
+- `visitSource` must be called on mount: client-side navigation drops the landing page's query string.
+
+## Chat UI
+- `AssistantChat` is mounted from `layout.tsx` so the conversation survives navigation, and it owns `useAssistantChat` so switching between bubble and panel keeps it. With the pet on there's no launcher: the pet is the way in.
+- **Order matters in `show`:** the bubble exists only after the open render commits, so it uses `flushSync`, then focuses and summons the pet. On close, focus returns to whatever opened it; the launcher re-mounts as a new element, so it's focused by ref.
+- `show` is reached through a ref because window events (the pet's invite, the paw menu) call it from outside React.
+- Following a link in a reply closes the chat on mobile, where it covers the page.
+- Starters show until the first question. Picking one removes the buttons, so focus moves to the input.
+- `PetBubble` shows only the newest exchange, like a speech bubble; the server still has the full history. `Pet.tsx` finds it by `data-assistant-bubble` and sets its position, `data-side` and `--tail-x` every frame; until then it waits in the corner.
+- The pet's fixed lines are picked in the event handler, so renders stay pure.
+- `useAssistantChat`: `pending` lasts until the whole answer is on screen, so Stop and `aria-busy` cover the reveal. Stopped on purpose: keep what's shown and say nothing. Broken off: show everything that arrived, then the error. Only `ChatError` messages are safe to show. `error` messages are never saved.
+- `Pacer` reveals about 240 words a minute, average silent reading pace. The first word is immediate, a word that may still be arriving is held, and time spent waiting on the network isn't banked for a burst. Reduced motion shows everything at once.
+- In `parts.tsx`, `TOKEN` won't match a path after a word or slash, so "and/or" stays text.

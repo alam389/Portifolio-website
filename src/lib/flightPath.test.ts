@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FlightPath, WIDE, pagingDuration, regionPatches } from "./flightPath";
 
-// A short hop east along the equator, then a long one north-east.
 const stops = [
   { lat: 0, lng: 0 },
   { lat: 0, lng: 10 },
@@ -18,7 +17,6 @@ describe("camera", () => {
     expect(c.distance).toBeCloseTo(WIDE);
     expect(c.closeness).toBe(0);
     expect(c.tilt).toBe(0);
-    // Scrolling above the intro doesn't move it.
     expect(path.camera(-3)).toEqual(c);
   });
 
@@ -30,7 +28,6 @@ describe("camera", () => {
     expect(c.tilt).toBeGreaterThan(0);
     expect(c.distance).toBeLessThan(WIDE);
     expect(c.distance).toBeCloseTo(hold.distance);
-    // The hold lasts a little either side, while the card is centered.
     expect(path.camera(0.9)).toEqual(c);
     expect(path.camera(1.1)).toEqual(c);
   });
@@ -51,7 +48,7 @@ describe("camera", () => {
     expect(long.lat).toBeCloseTo(30);
     expect(long.lng).toBeCloseTo(55);
     expect(long.distance).toBeGreaterThan(short.distance);
-    expect(long.distance).toBeCloseTo(WIDE); // capped at the intro's width
+    expect(long.distance).toBeCloseTo(WIDE);
     expect(long.closeness).toBeCloseTo(0);
   });
 
@@ -68,7 +65,6 @@ describe("camera", () => {
     const late = pacific.camera(0.6).lng;
     expect(late).toBeGreaterThan(-180);
     expect(late).toBeLessThan(-170);
-    // A 20° hop barely lifts, unlike the 340° the long way would be.
     expect(pacific.camera(0.5).closeness).toBeGreaterThan(0.5);
   });
 

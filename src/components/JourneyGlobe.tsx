@@ -36,59 +36,41 @@ import {
 const FOV = 40;
 const ARC_SEGMENTS = 96;
 
-// Terrain relief. Elevation is exaggerated so it reads at globe scale, and
-// eased down in close-ups so regions don't look stretched.
 const EXAGGERATION_WIDE = 25;
 const EXAGGERATION_CLOSE = 15;
-const COAST_STEP = 0.002; // land sits this far above the ocean (radius units)
-const FUZZ = 0.0012; // random height spread that gives the land volume
-const SLOPE_BOOST = 2; // extra steepness for lighting only, so relief reads
+const COAST_STEP = 0.002;
+const FUZZ = 0.0012;
+const SLOPE_BOOST = 2;
 
-// View-space light from the upper left, so the lit side always faces the
-// reader whichever way the camera turns.
 const LIGHT = new Vector3(-0.55, 0.6, 0.6).normalize();
 
-// Particle spacing per device tier. "high" is ~1.5M global particles plus
-// ~300k per region patch; "low" is roughly a third of that.
 const TIERS = {
   high: { globalKm: 10, patchKm: 2 },
   low: { globalKm: 18, patchKm: 3.2 },
 } as const;
 type Tier = keyof typeof TIERS;
-// If frames drop, draw a shuffled prefix of the particles: these fractions.
 const DENSITY_STEPS = [1, 0.6, 0.35];
 
 type Props = {
   stops: JourneyStop[];
-  /** Scroll position in stops: 0 = first stop centered, -1 = intro. */
   getProgress: () => number;
   reducedMotion: boolean;
 };
 
-/** Write a shader uniform. three.js materials are updated imperatively, every frame. */
 function setUniform(material: ShaderMaterial, name: string, value: number) {
   material.uniforms[name].value = value;
 }
 
-/**
- * Per-frame state shared between the camera, terrain layers and pins. It is
- * written many times a second from useFrame, so it is a plain object with
- * methods rather than React state.
- */
 class View {
   lat = 0;
   lng = 0;
-  /** 0 in the wide intro shot, 1 when holding on a stop. */
   closeness = 0;
   exaggeration = EXAGGERATION_WIDE / EARTH_RADIUS_M;
-  /** Camera distance to the point it looks at; scales the distance haze. */
   altitude = WIDE - 1;
   density = 1;
-  /** The region patch currently fading in; the global layer hides under it. */
   hole = new Vector4();
   holeFade = 0;
 
-  /** Record where the camera is looking and how close it is. */
   look(lat: number, lng: number, closeness: number, altitude: number) {
     this.lat = lat;
     this.lng = lng;
@@ -99,7 +81,6 @@ class View {
       EARTH_RADIUS_M;
   }
 
-  /** Hide the global layer under a region patch, fading with `fade`. */
   hideUnder(west: number, south: number, east: number, north: number, fade: number) {
     this.hole.set(west, south, east, north);
     this.holeFade = fade;
@@ -143,7 +124,6 @@ function Scene({ stops, getProgress, reducedMotion }: Props) {
       .then((r) => r.json() as Promise<GlobeManifest>)
       .then((m) => !cancelled && setManifest(m))
       .catch(() => {
-        // No manifest: no region patches, pins sit at sea level.
       });
     return () => {
       cancelled = true;
@@ -154,8 +134,6 @@ function Scene({ stops, getProgress, reducedMotion }: Props) {
     () => stops.map((s) => toVec3(s.lat, s.lng)),
     [stops],
   );
-  // Pins and arcs sit on the terrain at its widest exaggeration; when the
-  // relief eases down in close-ups they float a hair above it.
   const surface = useMemo(
     () =>
       stops.map(
@@ -188,8 +166,6 @@ function Scene({ stops, getProgress, reducedMotion }: Props) {
   );
 }
 
-/* ---------- Camera ---------- */
-
 function CameraRig({
   path,
   getProgress,
@@ -209,8 +185,6 @@ function CameraRig({
     const { lat, lng, distance, closeness, tilt } = path.camera(getProgress());
     toVec3(lat, lng, 1, tmp.dir);
 
-    // Tilt toward the horizon when close: offset the camera south of the
-    // stop along the surface tangent and look at the stop.
     const alt = distance - 1;
     tmp.south.set(0, -1, 0).addScaledVector(tmp.dir, tmp.dir.y).normalize();
     camera.position
@@ -225,22 +199,15 @@ function CameraRig({
   return null;
 }
 
-/* ---------- Performance ---------- */
-
-/**
- * Watches frame times once the terrain is drawing and thins the particles a
- * step at a time if the device can't keep up (below ~38 fps on average).
- */
 function PerformanceGovernor({ view }: { view: View }) {
   const state = useRef({ frames: 0, total: 0, step: 0 });
 
   useFrame((_, delta) => {
     const s = state.current;
     if (s.step >= DENSITY_STEPS.length - 1) return;
-    // Skip outliers like returning to a hidden tab or a texture upload.
     if (delta > 0.25) return;
     s.frames++;
-    if (s.frames <= 90) return; // warm-up while data loads
+    if (s.frames <= 90) return;
     s.total += delta;
     if (s.frames < 90 + 120) return;
     if (s.total / 120 > 1 / 38) {
@@ -253,8 +220,6 @@ function PerformanceGovernor({ view }: { view: View }) {
 
   return null;
 }
-
-/* ---------- Ocean and atmosphere ---------- */
 
 function Ocean() {
   const material = useMemo(
@@ -279,7 +244,6 @@ function Ocean() {
             vec3 n = normalize(vNormal);
             float diffuse = max(dot(n, uLight), 0.0);
             vec3 color = vec3(0.025 + 0.035 * diffuse);
-            // Atmospheric haze toward the limb.
             float fresnel = pow(1.0 - max(dot(n, normalize(vView)), 0.0), 2.5);
             color = mix(color, vec3(0.55), fresnel * 0.45);
             gl_FragColor = vec4(color, 1.0);
@@ -335,35 +299,27 @@ function Atmosphere() {
   );
 }
 
-/* ---------- Terrain particles ---------- */
-
-// One shader for the global layer and the region patches. Each particle is
-// a lng/lat; the vertex shader looks up its relief (brightness, with the
-// baked hillshade and river gaps) and elevation (height) from textures
-// covering uBounds, lifts it off the sphere, and lights it.
 const terrainVertex = /* glsl */ `
   attribute vec2 aLngLat;
   attribute vec2 aRand;
   uniform sampler2D uRelief;
   uniform sampler2D uElevation;
-  uniform vec4 uBounds;    // west, south, east, north (degrees)
+  uniform vec4 uBounds;
   uniform float uExaggeration;
-  uniform float uSize;     // world-space diameter
-  uniform float uSizeMul;  // grows particles when the density is thinned
-  uniform float uScale;    // pixels per world unit at distance 1
+  uniform float uSize;
+  uniform float uSizeMul;
+  uniform float uScale;
   uniform float uMaxPx;
-  uniform float uFade;     // patch: share of particles shown
-  uniform vec4 uHole;      // global: bounds of the patch fading in
+  uniform float uFade;
+  uniform vec4 uHole;
   uniform float uHoleFade;
   uniform vec3 uLight;
-  uniform vec2 uTexel;     // size of one elevation texel in uv
+  uniform vec2 uTexel;
   uniform float uAltitude;
   varying float vShade;
 
   const float DEG = 0.017453292519943295;
 
-  // 0 on the edge of the bounds, 1 from two degrees inside, so patches and
-  // the global layer cross-fade instead of meeting at a hard seam.
   float edgeWeight(vec4 b, vec2 p) {
     float d = min(min(p.x - b.x, b.z - p.x), min(p.y - b.y, b.w - p.y));
     return smoothstep(0.0, 2.0, d);
@@ -391,8 +347,6 @@ const terrainVertex = /* glsl */ `
     float r = 1.0 + ${COAST_STEP} + elevation * uExaggeration + (aRand.x - 0.5) * ${FUZZ};
     vec4 mv = modelViewMatrix * vec4(dir * r, 1.0);
 
-    // Terrain normal from the elevation gradient, so slopes catch or turn
-    // away from the light at the current exaggeration.
     float eE = texture2D(uElevation, uv + vec2(uTexel.x, 0.0)).r;
     float eW = texture2D(uElevation, uv - vec2(uTexel.x, 0.0)).r;
     float eN = texture2D(uElevation, uv + vec2(0.0, uTexel.y)).r;
@@ -409,8 +363,6 @@ const terrainVertex = /* glsl */ `
     float facing = dot(sphereN, normalize(-mv.xyz));
     float diffuse = max(dot(n, uLight), 0.0);
     float shade = relief * (0.34 + 0.6 * diffuse) * (0.92 + 0.16 * aRand.x);
-    // Haze with distance (relative to how far the camera is from what it's
-    // looking at) and toward the limb, so far terrain recedes.
     float dist = -mv.z;
     float haze = smoothstep(uAltitude * 1.1, uAltitude * 4.0, dist) * 0.55;
     float fresnel = pow(1.0 - max(facing, 0.0), 2.5) * 0.45;
@@ -446,7 +398,6 @@ async function loadTerrain(
   spacingKm: number,
 ): Promise<TerrainData> {
   const prepare = (t: Texture) => {
-    // Sampled in the vertex shader, which only reads the top mip level.
     t.generateMipmaps = false;
     t.minFilter = LinearFilter;
     t.needsUpdate = true;
@@ -466,7 +417,6 @@ async function loadTerrain(
   };
 }
 
-/** Builds the particle geometry and material for one terrain layer. */
 function useTerrainLayer(data: TerrainData | null, patch: boolean) {
   const dpr = useThree((s) => s.viewport.dpr);
   const height = useThree((s) => s.size.height);
@@ -486,7 +436,6 @@ function useTerrainLayer(data: TerrainData | null, patch: boolean) {
           value: new Vector4(bounds.west, bounds.south, bounds.east, bounds.north),
         },
         uExaggeration: { value: 0 },
-        // About the spacing: dense, but with small gaps that read as grain.
         uSize: { value: (spacingKm / (EARTH_RADIUS_M / 1000)) * 1.05 },
         uSizeMul: { value: 1 },
         uScale: { value: 1 },
@@ -542,7 +491,6 @@ function GlobalTerrain({ tier, view }: { tier: Tier; view: View }) {
     loadTerrain("/globe/relief.webp", "/globe/elevation.webp", WORLD, TIERS[tier].globalKm)
       .then((d) => !cancelled && setData(d))
       .catch(() => {
-        // Without terrain the globe is a dark sphere; pins and arcs still work.
       });
     return () => {
       cancelled = true;
@@ -566,8 +514,6 @@ function GlobalTerrain({ tier, view }: { tier: Tier; view: View }) {
   return <points geometry={layer.geometry} material={layer.material} frustumCulled={false} />;
 }
 
-/* ---------- Region patches ---------- */
-
 function RegionPatches({
   regions,
   tier,
@@ -579,8 +525,6 @@ function RegionPatches({
 }) {
   const [wanted, setWanted] = useState<string[]>([]);
   const [fades] = useState(() => new Map<string, number>());
-  // Patches whose particles are on the GPU; only these may hide the global
-  // layer, so a region never goes sparse while its patch is still loading.
   const [ready] = useState(() => new Set<string>());
 
   useFrame(() => {
@@ -640,7 +584,6 @@ function RegionPatch({
     )
       .then((d) => !cancelled && setData(d))
       .catch(() => {
-        // The global layer keeps covering this region.
       });
     return () => {
       cancelled = true;
@@ -672,8 +615,6 @@ function RegionPatch({
   return <points geometry={layer.geometry} material={layer.material} frustumCulled={false} />;
 }
 
-/* ---------- Arcs ---------- */
-
 function Arcs({
   dirs,
   surface,
@@ -685,8 +626,6 @@ function Arcs({
   path: FlightPath;
   getProgress: () => number;
 }) {
-  // One dashed great-circle arc per hop, lifted in proportion to its length.
-  // Hops between the same place (e.g. two London stops) get no arc.
   const arcs = useMemo(() => {
     const material = new LineDashedMaterial({
       color: "#ffffff",
@@ -725,7 +664,6 @@ function Arcs({
     [arcs],
   );
 
-  // Draw each arc as the camera travels its hop; scrolling back erases it.
   useFrame(() => {
     const p = getProgress();
     for (const arc of arcs) {
@@ -741,8 +679,6 @@ function Arcs({
     </>
   );
 }
-
-/* ---------- Pins ---------- */
 
 function Pins({
   dirs,
@@ -777,7 +713,7 @@ function Pins({
     () =>
       new ShaderMaterial({
         uniforms: {
-          uActive: { value: -1 }, // the active stop, -1 on the intro
+          uActive: { value: -1 },
           uTime: { value: 0 },
           uPx: { value: 72 },
         },
@@ -785,7 +721,7 @@ function Pins({
           attribute float aIndex;
           uniform float uActive;
           uniform float uPx;
-          varying float vState; // 0 future, 1 visited, 2 active
+          varying float vState;
           void main() {
             float d = aIndex - uActive;
             vState = abs(d) < 0.5 ? 2.0 : (d < 0.0 ? 1.0 : 0.0);
@@ -801,9 +737,7 @@ function Pins({
             bool isActive = vState > 1.5;
             float coreR = isActive ? 0.07 : 0.045;
             float core = 1.0 - smoothstep(coreR, coreR + 0.02, r);
-            // Dark outline keeps the white core readable over light land.
             float outline = 1.0 - smoothstep(coreR + 0.02, coreR + 0.05, r);
-            // Soft glow, strongest on the active stop.
             float glow = exp(-r * (isActive ? 6.0 : 11.0))
               * (isActive ? 0.9 : vState > 0.5 ? 0.45 : 0.0)
               * (1.0 - smoothstep(0.32, 0.5, r));
@@ -817,7 +751,6 @@ function Pins({
             a = max(a, core);
 
             if (isActive) {
-              // Expanding ring around the active stop.
               float t = fract(uTime * 0.5);
               float ringR = coreR + 0.04 + 0.32 * t;
               float ring = (1.0 - smoothstep(0.0, 0.02, abs(r - ringR))) * (1.0 - t);
@@ -843,7 +776,6 @@ function Pins({
 
   useFrame(({ clock }) => {
     setUniform(material, "uActive", path.activeStop(getProgress()));
-    // Reduced motion: freeze the ring mid-expansion instead of pulsing.
     setUniform(material, "uTime", reducedMotion ? 0.35 : clock.elapsedTime);
   });
 

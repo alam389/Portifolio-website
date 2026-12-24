@@ -17,10 +17,6 @@ import {
   type Project,
 } from "@/data";
 
-// The assistant's view of src/data: each section as plain text for the answer
-// model. Drafts never reach it, in dev or production, so the assistant says it
-// doesn't know rather than repeating a placeholder.
-
 export const SECTION_IDS = [
   "profile",
   "experience",
@@ -31,7 +27,6 @@ export const SECTION_IDS = [
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
-/** What each section covers, for the router question that decides whether to include it. */
 export const SECTION_SCOPE: Record<SectionId, string> = {
   profile:
     "who Anthony is, his current role, education, GPA, coursework, awards, skills, contact details and what he's focused on now",
@@ -45,12 +40,10 @@ export const SECTION_SCOPE: Record<SectionId, string> = {
 
 const live = <T extends { draft?: string }>(entries: T[]) => entries.filter((e) => !e.draft);
 
-/** Joins the lines that exist; falsy entries (unset optional fields) drop out. */
 const lines = (...parts: (string | false | undefined | null)[]) => parts.filter(Boolean).join("\n");
 
 function experience(e: Experience, depth = 0): string {
   const heading = `${"#".repeat(depth + 3)} ${e.title}, ${e.company} (${e.period}, ${e.location})`;
-  // Prefer the first-person accounts; they cover the highlights in more depth.
   const body = e.details?.length
     ? e.details.map((d) => lines(`${d.title}:`, ...d.story)).join("\n\n")
     : e.highlights.map((h) => `- ${h}`).join("\n");
@@ -183,7 +176,6 @@ const build: Record<SectionId, () => string> = {
   faqs: faqsSection,
 };
 
-/** Every section as text. Empty sections (nothing live yet) come back as "". */
 export function serialize(): Record<SectionId, string> {
   return Object.fromEntries(SECTION_IDS.map((id) => [id, build[id]()])) as Record<SectionId, string>;
 }

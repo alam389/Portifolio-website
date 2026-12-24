@@ -3,13 +3,8 @@
 import type { MouseEvent } from "react";
 import { scrollToY } from "@/components/SmoothScroll";
 
-// Room left above a section when jumping to it.
 const OFFSET = 32;
 
-/**
- * In-page anchor links. Plain #hash links work without JS; with JS they glide
- * through Lenis instead of the instant jump Lenis leaves native anchors with.
- */
 export default function JumpLinks({
   links,
 }: {

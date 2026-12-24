@@ -9,11 +9,6 @@ import ChatPanel from "./ChatPanel";
 import PetBubble from "./PetBubble";
 import { useAssistantChat } from "./useAssistantChat";
 
-// The AI assistant, on every page (mounted from layout.tsx, so the conversation
-// survives navigation). With the pet on, there's no button: the pet invites
-// the visitor to ask (and the paw menu has an "Ask" row), then relays the
-// answers in a speech bubble. With it off, a corner button opens a plain panel.
-
 export default function AssistantChat({
   greeting,
   starters,
@@ -27,12 +22,9 @@ export default function AssistantChat({
   const chat = useAssistantChat();
   const pet = usePetPreference();
   const input = useRef<HTMLTextAreaElement>(null);
-  /** Whatever opened the chat (the launcher, the pet's invite, the paw menu), for focus to return to. */
   const opener = useRef<HTMLElement | null>(null);
   const launcher = useRef<HTMLButtonElement>(null);
 
-  // Focus moves into the chat on open and back to its opener on close. The
-  // bubble exists once the open render has committed, so summon after it.
   function show() {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     flushSync(() => setOpen(true));
@@ -42,12 +34,10 @@ export default function AssistantChat({
   function hide() {
     dispatchEvent(new Event(ASSISTANT_DISMISS_EVENT));
     flushSync(() => setOpen(false));
-    // The launcher re-mounts on close, so it's a new element: focus that instead.
     if (opener.current?.isConnected) opener.current.focus();
     else launcher.current?.focus();
   }
 
-  // The pet's invite and the paw menu open the chat from outside.
   const showRef = useRef(show);
   useEffect(() => {
     showRef.current = show;
@@ -57,13 +47,11 @@ export default function AssistantChat({
     addEventListener(ASSISTANT_OPEN_EVENT, onOpen);
     return () => removeEventListener(ASSISTANT_OPEN_EVENT, onOpen);
   }, []);
-  // Following a link from a reply: on mobile the chat covers the page, so close it.
   function onNavigate() {
     if (!window.matchMedia("(min-width: 48rem)").matches) hide();
   }
 
   if (!open) {
-    // With the pet on, the pet itself is the way in.
     if (pet.enabled) return null;
     return (
       <button

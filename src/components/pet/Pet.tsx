@@ -33,30 +33,19 @@ import {
 } from "./sprites";
 import { trackSurfaces } from "./surfaces";
 
-/** Pause between remarks about the page, so it comments rather than narrates. */
 const REMARK_GAP_MS = 14000;
-/** How long it stands on something before it has an opinion of it. */
 const PERCH_SECONDS = 2.5;
-/** Said once per visit, however often the pet is swapped. */
 let greeted = false;
-/** How long an invite to chat stays up (longer while hovered). */
 const INVITE_SHOW_MS = 9000;
-/** An invite stays this long after the cursor leaves it (or the pet), to reach it. */
 const HOVER_GRACE_MS = 1500;
-/** Quiet after an invite; doubles, triples… with each one the visitor ignores. */
 const INVITE_COOLDOWN_MS = 20000;
-/** The cursor lingers this close (in pet widths) for this long: someone's here. */
 const NEAR_WIDTHS = 2.5;
 const LINGER_MS = 700;
-/** Away from the tab at least this long, then back: they returned. */
 const AWAY_MS = 15000;
-/** Scrolling, then still this long, after this long on the page: they're reading. */
 const READING_MS = 4000;
 const SETTLED_MS = 8000;
-// Per visit, so swapping pets doesn't reset them.
 let inviteQuietUntil = 0;
 let ignored = 0;
-/** The visitor has found the chat: no more invites this visit. */
 let asked = false;
 
 const currentTheme = (): Theme =>
@@ -78,7 +67,6 @@ export default function Pet({
   useEffect(() => {
     talkRef.current = talk;
   }, [talk]);
-  // Set by the effect below; called when the route changes.
   const onRoute = useRef<(path: string) => void>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const bubbleText = useRef<HTMLSpanElement>(null);
@@ -94,7 +82,6 @@ export default function Pet({
   const foodCanvas = useRef<HTMLCanvasElement>(null);
   const food = FOOD[species];
 
-  // Picking another pet (or toggling reduced motion) rebuilds the whole thing.
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext("2d");
@@ -106,13 +93,10 @@ export default function Pet({
 
     const variant = SPECIES[species].variants[coat];
     const frames = outlinedFrames(species);
-    // Platforms narrower than 1.5 pet widths are skipped; read lazily, as the
-    // size is only known once measured below.
     const page = trackSurfaces(() => engine.size * 1.5);
     const engine = new PetEngine(page, species, 0, 0, reduced);
     engine.talk = talkRef.current;
 
-    // Page-aware remarks: what it's standing on, the route, the theme.
     let lastRemark = -Infinity;
     const remarked = new WeakSet<Element>();
     let pending: { text: string; at: number } | null = null;
@@ -144,7 +128,6 @@ export default function Pet({
         text: perch.el.textContent ?? "",
       });
       if (text && Math.random() < 0.7) remark(text);
-      // Either way, once is enough for this element.
       remarked.add(perch.el);
     };
 
@@ -168,11 +151,9 @@ export default function Pet({
     let foodDrawn = "";
     const snap = (v: number) => Math.round(v * dpr) / dpr;
 
-    // The speech bubble: follows the pet's head, flipping below it near the top.
     let shownId = 0;
     let bubbleW = 0;
     let bubbleH = 0;
-    /** Puts a bubble of size w×h over the pet's head (or under it near the top), tail at its middle. */
     const anchor = (box: HTMLElement, tail: HTMLElement, w: number, h: number, lift: number) => {
       const pad = 8;
       const gap = 6;
@@ -190,7 +171,6 @@ export default function Pet({
       const text = bubbleText.current;
       const tail = bubbleTail.current;
       if (!box || !text || !tail) return;
-      // The invite has the floor while it's up.
       const say = engine.talk && !inviting ? engine.speech : null;
       if (!say) {
         box.style.opacity = "0";
@@ -207,14 +187,8 @@ export default function Pet({
       box.style.opacity = "1";
     };
 
-    // It notices the visitor (a cursor lingering near it, a pat, coming back
-    // to the tab, pausing to read), then stops, sits, faces them and invites
-    // them to ask it about Anthony: a real button in its bubble that opens the
-    // chat. Not while muted or the chat is open, and never again once the
-    // visitor has used the chat.
     let inviting: Presence | null = null;
     let inviteUntil = 0;
-    /** The cursor is on the invite, or on the pet itself. */
     let hovering = false;
     let petHover = false;
     let inviteW = 0;
@@ -238,7 +212,6 @@ export default function Pet({
     };
     newPage(performance.now());
     const sense = (now: number) => {
-      // The cursor on the pet: always worth an invite, whatever the cooldown.
       if (petHover && !inviting && noticed?.why !== "hover") noticed = { why: "hover", at: now };
       const p = engine.pointer;
       const head = { x: engine.x + engine.size / 2, y: engine.y - engine.size / 2 };
@@ -248,7 +221,6 @@ export default function Pet({
       if (p && nearSince !== null && now - nearSince > LINGER_MS) notice("near", 0, p.x);
       if (engine.patted !== pats) {
         pats = engine.patted;
-        // After its happy wiggle.
         notice("pat", 1300);
       }
       if (!readNoticed && scrolledAt !== null && now - scrolledAt > READING_MS && now - pageSince > SETTLED_MS) {
@@ -258,7 +230,6 @@ export default function Pet({
     };
 
     const hideInvite = (now: number, taken = false) => {
-      // Hovering the pet was the visitor's idea, so it doesn't count against the cooldown.
       if (inviting !== "hover") {
         if (!taken) ignored++;
         inviteQuietUntil = now + INVITE_COOLDOWN_MS * (1 + ignored);
@@ -278,9 +249,7 @@ export default function Pet({
       if (!inviting) {
         if (!noticed || now < noticed.at) return;
         const hover = noticed.why === "hover";
-        // Hovering the pet is the visitor's own doing: it answers even once the chat's been used, or muted.
         const unwelcome = !hover && (asked || !talkRef.current);
-        // The moment passes if it can't stop to say it soon (unless it's still being hovered).
         const stale = hover ? !petHover : now > noticed.at + 2000;
         if (unwelcome || engine.relaying || stale) {
           noticed = null;
@@ -288,7 +257,6 @@ export default function Pet({
         }
         if (!engine.stay(INVITE_SHOW_MS / 1000, noticed.lookAt)) return;
         inviting = noticed.why;
-        // A hover invite is a tooltip: it lasts while hovered, plus a moment to reach it.
         inviteUntil = now + (hover ? HOVER_GRACE_MS : INVITE_SHOW_MS);
         text.textContent = inviteLine(species, noticed.why);
         noticed = null;
@@ -298,15 +266,12 @@ export default function Pet({
         box.style.opacity = "1";
       }
       if (hovering || petHover) inviteUntil = Math.max(inviteUntil, now + HOVER_GRACE_MS);
-      // Keep it still under the invite; if it's whisked away (picked up, a ball), the moment's gone.
       const left = (inviteUntil - now) / 1000;
       const done = (asked && inviting !== "hover") || engine.relaying || left <= 0;
       if (done || !engine.stay(left)) return hideInvite(now, asked);
       anchor(box, tail, inviteW, inviteH, lift);
     };
 
-    // The AI assistant's chat bubble, while the chat talks through the pet: over its
-    // head, or under its feet when there's no room above. Clamped on screen.
     let assistantBubble: HTMLElement | null = null;
     const placeAssistant = (lift: number) => {
       const el = assistantBubble;
@@ -357,7 +322,6 @@ export default function Pet({
 
       const ball = engine.ball;
       if (ballBox.current) {
-        // About to vanish: blink.
         const blink = !!ball?.fading && Math.floor(now / 120) % 2 === 0;
         const show = !!ball && !ball.carried && !blink;
         ballBox.current.style.visibility = show ? "visible" : "hidden";
@@ -375,7 +339,6 @@ export default function Pet({
         const blink = !!treat?.fading && Math.floor(now / 120) % 2 === 0;
         foodBox.current.style.visibility = treat && !blink ? "visible" : "hidden";
         if (treat) {
-          // Bites come out of the side the pet is eating from.
           const fromLeft = engine.x + engine.size / 2 < treat.x + treat.size / 2;
           const cut = Math.round(food.frame[0].length * engine.foodEaten);
           const key = `${cut}|${fromLeft}|${theme}`;
@@ -396,7 +359,6 @@ export default function Pet({
     const throwBall = () => engine.throwBall();
     const pat = () => engine.pet();
     const feed = () => engine.feed(food.frame[0].length);
-    // The AI assistant's chat talks through the pet: it sits and carries the bubble.
     const summon = () => {
       assistantBubble = document.querySelector<HTMLElement>(ASSISTANT_BUBBLE_SELECTOR);
       if (!assistantBubble) return;
@@ -408,7 +370,6 @@ export default function Pet({
       hideInvite(performance.now(), true);
       dispatchEvent(new Event(ASSISTANT_OPEN_EVENT));
     };
-    // Mouse or pen only: a touch "hover" is a tap, which pats it instead.
     const onPetEnter = (e: PointerEvent) => {
       if (e.pointerType !== "touch") petHover = true;
     };
@@ -433,9 +394,7 @@ export default function Pet({
       engine.dismiss();
     };
     const mood = (e: Event) => engine.react((e as CustomEvent<AssistantMood>).detail);
-    // A new pet picked mid-chat takes over the open bubble.
     summon();
-    // Dev shortcuts: B throws a ball, F feeds.
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement | null)?.closest("input, textarea, [contenteditable]");
       if (typing || e.metaKey || e.ctrlKey || process.env.NODE_ENV === "production") return;
@@ -501,7 +460,6 @@ export default function Pet({
     };
   }, [species, coat, food, reduced]);
 
-  // A new page: it has something to say about it, after a moment.
   useEffect(() => {
     if (pathRef.current === path) return;
     pathRef.current = path;
@@ -517,13 +475,11 @@ export default function Pet({
         style={{ willChange: "transform" }}
       >
         <span ref={bubbleText} />
-        {/* The tail: a rotated square on the edge facing the pet. */}
         <span
           ref={bubbleTail}
           className="absolute size-1.5 -translate-x-1/2 rotate-45 border-foreground/25 bg-surface data-[side=bottom]:-bottom-[4px] data-[side=bottom]:border-r data-[side=bottom]:border-b data-[side=top]:-top-[4px] data-[side=top]:border-t data-[side=top]:border-l"
         />
       </div>
-      {/* The invite: like the speech bubble, but a button that opens the chat. */}
       <button
         ref={invite}
         type="button"
@@ -561,7 +517,6 @@ export default function Pet({
           ref={ballCanvas}
           width={BALL[0].length}
           height={BALL.length}
-          // The ball is tiny: pad the hit area without moving the sprite.
           className="pointer-events-auto -m-2 box-content block cursor-grab touch-none p-2"
           style={{ imageRendering: "pixelated" }}
         />

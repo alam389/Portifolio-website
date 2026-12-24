@@ -3,16 +3,11 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Architecture, ArchitectureStep } from "@/data";
 
-// Hovering waits this long before switching steps, so a pointer crossing other
-// steps on its way down to the panel doesn't swap the text.
 const HOVER_DELAY_MS = 120;
 const COLUMNS = 3;
 
 const STEP_KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
-// A pipeline drawn as numbered boxes, three to a row. Hovering, focusing or
-// tapping a step shows why it's built that way: in the panel below on wider
-// screens, and right under the step on phones, where the panel would be off-screen.
 export default function ArchitectureDiagram({ architecture }: { architecture: Architecture }) {
   const { steps } = architecture;
   const [activeId, setActiveId] = useState(steps[0].id);
@@ -32,7 +27,6 @@ export default function ArchitectureDiagram({ architecture }: { architecture: Ar
     hoverTimer.current = window.setTimeout(() => setActiveId(id), HOVER_DELAY_MS);
   }
 
-  // Arrow keys, Home and End move between steps; focusing one selects it.
   function onKeyDown(e: KeyboardEvent<HTMLOListElement>) {
     const buttons = [...e.currentTarget.querySelectorAll("button")];
     const from = buttons.indexOf(document.activeElement as HTMLButtonElement);

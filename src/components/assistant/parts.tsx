@@ -5,12 +5,9 @@ import { ArrowUp, Square } from "lucide-react";
 import { useId, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { MAX_MESSAGE } from "@/lib/assistant/limits";
 
-// Pieces shared by the chat panel and the pet's speech bubble.
-
 export const iconButton =
   "flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/40 disabled:pointer-events-none disabled:opacity-40";
 
-/** The question box: Enter sends, Shift+Enter is a new line; Stop while an answer streams. */
 export function Composer({
   inputRef,
   pending,
@@ -25,7 +22,6 @@ export function Composer({
   onSend: (text: string) => void;
   onStop: () => void;
   placeholder: string;
-  /** A line under the box, e.g. that chats are saved. */
   note?: string;
   className?: string;
 }) {
@@ -89,7 +85,6 @@ export function Composer({
   );
 }
 
-/** Suggested first questions. */
 export function Starters({ starters, onPick }: { starters: string[]; onPick: (s: string) => void }) {
   if (!starters.length) return null;
   return (
@@ -109,7 +104,6 @@ export function Starters({ starters, onPick }: { starters: string[]; onPick: (s:
   );
 }
 
-/** Shown while the first words of an answer are on their way. */
 export function Thinking({ label = "…" }: { label?: string }) {
   return (
     <span className="animate-pulse text-muted motion-reduce:animate-none">
@@ -119,8 +113,6 @@ export function Thinking({ label = "…" }: { label?: string }) {
   );
 }
 
-// Site paths (/projects), emails and URLs in a reply become links. The path
-// can't follow a word or slash, so "and/or" stays text.
 const TOKEN =
   /(https?:\/\/[^\s)]*[^\s).,!?]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w/])\/[a-z][a-z0-9-]*(?:\/[a-z0-9-]+)*)/gi;
 const linkClass = "underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground";

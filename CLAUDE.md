@@ -50,6 +50,7 @@ A chat where visitors ask Anthony's AI assistant about him. It speaks as itself 
 
 ### Conventions worth knowing
 
+- **No code comments in `src/`.** The reasons behind the code live in `docs/notes/` (start at its `README.md`): read the note for an area before changing it, and put new reasons there in the same change. Only comments a tool reads stay, such as `/* glsl */` and lint directives. ESLint enforces this (`local/no-comments` in `eslint.config.mjs`), so a comment fails CI.
 - **Tailwind v4, CSS-first config.** No `tailwind.config.js`. Tokens are CSS variables plus `@theme inline` in `src/app/globals.css` (`bg-background`, `text-foreground`, `bg-surface`; `light:` variant for the few spots tokens can't cover).
 - **React Compiler lint rules are on** (the compiler itself isn't enabled). No setState synchronously in an effect, no assigning to props or memoized values, no ref reads during render. For browser state (media queries, devicePixelRatio, localStorage) use `useSyncExternalStore`. For per-frame mutable state in the globe, use a small class with methods (`View`) and the `setUniform` helper in `JourneyGlobe.tsx`, not direct assignment.
 - **Accessibility:** honour `prefers-reduced-motion` everywhere that animates.

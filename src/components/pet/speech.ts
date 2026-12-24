@@ -1,13 +1,5 @@
 import type { SpeciesName } from "./sprites";
 
-/**
- * What the pet says, kept apart from the engine so the copy is easy to tweak.
- * Short on purpose: mostly sounds and single words, in each species' voice
- * (the cat is dry and aloof, the dog excitable, the bunny shy). Each one's
- * personality and voice rules are in souls/<species>.md: read it before
- * writing new lines.
- */
-
 export type Moment =
   | "pat"
   | "grabbed"
@@ -71,14 +63,10 @@ const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length
 
 export const line = (species: SpeciesName, moment: Moment) => pick(LINES[species][moment]);
 
-/** How long a line stays up, in seconds: enough to read, never a wall. */
 export const lingerFor = (text: string) => Math.min(1.8 + text.length * 0.07, 4);
-
-// --- Reacting to the page ---
 
 type PerSpecies = Record<SpeciesName, string[]>;
 
-/** One-off remark a moment after arriving on a page, by route prefix. */
 const ROUTES: [prefix: string, lines: PerSpecies][] = [
   ["/pet-lab", { cat: [], dog: [], bunny: [] }],
   ["/experience", { cat: ["so much work.", "busy human."], dog: ["so much work!!", "wow!"], bunny: ["so busy…", "ooh, work"] }],
@@ -111,7 +99,6 @@ const SWITCH: Record<"light" | "dark", PerSpecies> = {
 
 export const themeLine = (species: SpeciesName, to: "light" | "dark") => pick(SWITCH[to][species]);
 
-/** Said once on arrival if it's an odd hour. */
 export function hourLine(species: SpeciesName, hour: number): string | null {
   if (hour >= 23 || hour < 5) {
     return { cat: "it's late. nap?", dog: "up late!!", bunny: "so late…" }[species];
@@ -122,7 +109,6 @@ export function hourLine(species: SpeciesName, hour: number): string | null {
   return null;
 }
 
-/** What the pet is standing on. */
 export interface Spot {
   tag: string;
   text: string;
@@ -162,11 +148,9 @@ const HEADING: PerSpecies = {
   bunny: ["good view", "up high"],
 };
 
-/** A remark about the element it's standing on, or null if there's nothing to say. */
 export function perchLine(species: SpeciesName, { tag, text }: Spot): string | null {
   if (tag === "h1" || tag === "h2") {
     const title = text.trim();
-    // Quote the heading itself now and then.
     if (title && title.length <= 24 && Math.random() < 0.6) {
       return {
         cat: `${title}. noted.`,
@@ -180,12 +164,8 @@ export function perchLine(species: SpeciesName, { tag, text }: Spot): string | n
   return lines ? pick(lines[species]) : null;
 }
 
-// --- Relaying the AI assistant ---
-
-/** What made the pet notice the visitor and invite them to chat; "hover" is the cursor on the pet itself. */
 export type Presence = "hover" | "near" | "pat" | "back" | "reading";
 
-/** Its invite to ask about Anthony, by what it noticed. */
 const INVITE: Record<Presence, PerSpecies> = {
   hover: {
     cat: ["ask me anything about Anthony."],
@@ -216,11 +196,6 @@ const INVITE: Record<Presence, PerSpecies> = {
 
 export const inviteLine = (species: SpeciesName, why: Presence) => pick(INVITE[why][species]);
 
-/**
- * When the chat talks through the pet: its hello, what it does while the assistant
- * thinks, and its aside before passing on the assistant's answer. The pet never
- * states facts itself; the answer under the aside is the assistant's.
- */
 const RELAY: Record<SpeciesName, { hello: string; thinking: string[]; aside: string[] }> = {
   cat: {
     hello: "I live on this site. Ask me about Anthony and I'll ask his assistant. Reluctantly.",

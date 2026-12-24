@@ -1,7 +1,5 @@
 import Link from "next/link";
 
-// Null Island: the point at 0°, 0° where bad coordinates end up on a map.
-// Fits the Journey globe, and every broken link really does land "nowhere".
 export default function NotFound() {
   return (
     <div className="flex min-h-[60svh] flex-col justify-center">

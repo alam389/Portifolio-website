@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { clamp, fall, landing, type Surface } from "./physics";
 
 const floor: Surface = { el: null, left: 0, right: 1000, top: 600 };
-// Surfaces only compare elements by identity, so any object stands in.
 const shelf = (top: number, left = 100, right = 300): Surface => ({ el: {} as Element, left, right, top });
 
 describe("clamp", () => {

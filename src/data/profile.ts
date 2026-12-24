@@ -48,7 +48,6 @@ export const profile: Profile = {
     { label: "LinkedIn", href: "https://www.linkedin.com/in/anthony---lam/" },
     { label: "Email", href: "mailto:lamanthony167@gmail.com" },
   ],
-  // Restates highlights in experiences.ts; update both when a number changes.
   selectedWork: [
     {
       title: "Shopify beauty assistant",
@@ -70,7 +69,6 @@ export const profile: Profile = {
       href: "/experience#mcgregor-allsop",
     },
   ],
-  // Restates the summary; update both when something changes.
   now: {
     updated: "Oct 2026",
     items: [

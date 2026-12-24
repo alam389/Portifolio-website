@@ -18,7 +18,6 @@ function PreviewTitle({ preview: p }: { preview: Preview }) {
   );
 }
 
-// Kind sits in its own left column from sm up, so titles line up down the index.
 function PreviewRow({ preview: p }: { preview: Preview }) {
   return (
     <li className="py-4 sm:grid sm:grid-cols-[6.5rem_1fr] sm:gap-x-4">
@@ -50,13 +49,11 @@ function PreviewRow({ preview: p }: { preview: Preview }) {
   );
 }
 
-/** An interest on the overview: heading, intro, a few entries, a way in. */
 export default function SectionPreview({
   section,
   max,
 }: {
   section: InterestSection;
-  /** How many entries to preview. */
   max: number;
 }) {
   const { id, title, intro } = section;

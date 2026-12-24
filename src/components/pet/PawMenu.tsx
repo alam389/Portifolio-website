@@ -4,14 +4,8 @@ import { PawPrint } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 
-// Loaded on first open, so the sprite data stays out of the page bundle.
 const PawPanel = dynamic(() => import("./PawPanel"), { ssr: false });
 
-/**
- * The paw button in the sidebar: opens a small panel to pick the pet and its
- * coat, throw a ball, pat it, or hide it. `side` places the panel beside the
- * desktop rail or above the mobile bar.
- */
 export default function PawMenu({
   className,
   size,

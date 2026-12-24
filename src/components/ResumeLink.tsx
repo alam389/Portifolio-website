@@ -3,7 +3,6 @@ import Link from "next/link";
 const linkClass =
   "inline-flex items-center gap-1.5 rounded-md border border-foreground/20 px-3 py-1.5 text-sm transition-colors hover:border-foreground/50";
 
-/** `from` is where /resume's back link returns to (see BACK in resume/page.tsx). */
 export default function ResumeLink({
   className = "",
   from,

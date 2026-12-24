@@ -18,7 +18,6 @@ const run = (engine: PetEngine, seconds: number, each?: () => void) => {
     each?.();
   }
 };
-/** Step until `done` holds, for at most `seconds`. Returns whether it did. */
 const until = (engine: PetEngine, done: () => boolean, seconds = 10) => {
   for (let t = 0; t < seconds; t += DT) {
     engine.step(DT);
@@ -70,10 +69,9 @@ describe("PetEngine", () => {
   });
 
   it("gets pulled out of a pat only when standing", () => {
-    // Pinned: some idle moods (stretch, look, shake) can't be interrupted.
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     const engine = make("cat");
-    engine.pet(); // mid-air: ignored
+    engine.pet();
     expect(engine.frame().name).not.toBe("happy");
     run(engine, 3);
     engine.pet();
@@ -83,7 +81,7 @@ describe("PetEngine", () => {
   it("can ignore a thrown ball according to its species' interest", () => {
     const engine = make("cat");
     run(engine, 3);
-    vi.spyOn(Math, "random").mockReturnValue(0.9); // above the cat's 0.75 interest
+    vi.spyOn(Math, "random").mockReturnValue(0.9);
     engine.throwBall();
     const seen = new Set<string>();
     run(engine, 20, () => seen.add(engine.frame().name));
@@ -144,8 +142,6 @@ describe("PetEngine", () => {
   });
 
   describe("platforms", () => {
-    // With random pinned at 0.5 the pet spawns at x 476 (centre 500) and,
-    // once down, stays put wagging, so only the page moves it.
     const perched = (species: "cat" | "dog" | "bunny" = "cat") => {
       vi.spyOn(Math, "random").mockReturnValue(0.5);
       const stage = new Stage();
@@ -178,7 +174,7 @@ describe("PetEngine", () => {
 
     it("tumbles to the floor when its platform scrolls above the viewport", () => {
       const { engine, stage } = perched();
-      stage.scroll(290); // the shelf is now 10px from the top
+      stage.scroll(290);
       engine.step(DT);
       expect(engine.perch()).toBeNull();
       expect(engine.frame().name).toBe("fall");
@@ -202,7 +198,6 @@ describe("PetEngine", () => {
     });
 
     it("walks off the end of a platform and drops to the floor", () => {
-      // 0.9: always picks a walk, never turns round, and steps off at the edge.
       vi.spyOn(Math, "random").mockReturnValue(0.9);
       const stage = new Stage();
       const shelf = stage.add(400, 700, 400);
@@ -213,7 +208,6 @@ describe("PetEngine", () => {
     });
 
     it("jumps up to a platform within reach", () => {
-      // 0.1: spawns at x 335, beside the shelf, and picks a jump when it can.
       vi.spyOn(Math, "random").mockReturnValue(0.1);
       const stage = new Stage();
       const shelf = stage.add(400, 700, 500);
@@ -228,7 +222,6 @@ describe("PetEngine", () => {
     });
 
     it("doesn't jump for a platform out of its reach", () => {
-      // The same shelf as above is too high for the dog.
       vi.spyOn(Math, "random").mockReturnValue(0.1);
       const stage = new Stage();
       stage.add(400, 700, 450);
@@ -242,9 +235,8 @@ describe("PetEngine", () => {
       const stage = new Stage();
       const engine = make("dog", false, stage);
       run(engine, 3);
-      // Put up after it's down, so it lands on the floor first.
       const shelf = stage.add(400, 700, 520);
-      engine.throwBall(); // drops straight down at x 500, onto the shelf
+      engine.throwBall();
       expect(until(engine, () => engine.ball?.on?.el === shelf)).toBe(true);
       expect(engine.y).toBe(floor.top);
       expect(until(engine, () => !!engine.ball?.carried)).toBe(true);
@@ -271,7 +263,6 @@ describe("PetEngine", () => {
   });
 
   describe("relaying the AI assistant", () => {
-    /** A pet that has wandered a while, then is asked to relay the chat. */
     const listening = (species: "cat" | "dog" | "bunny", reduced = false, stage = new Stage()) => {
       const engine = make(species, reduced, stage);
       run(engine, 3);
@@ -331,7 +322,7 @@ describe("PetEngine", () => {
     });
 
     it("goes back to its own business when dismissed", () => {
-      vi.spyOn(Math, "random").mockReturnValue(0.9); // decide() picks a walk
+      vi.spyOn(Math, "random").mockReturnValue(0.9);
       const engine = listening("dog");
       const x = engine.x;
       engine.dismiss();
@@ -340,7 +331,7 @@ describe("PetEngine", () => {
     });
 
     it("holds still to show an invite, even with the cursor nearby", () => {
-      vi.spyOn(Math, "random").mockReturnValue(0.25); // decide() sits rather than jumps
+      vi.spyOn(Math, "random").mockReturnValue(0.25);
       const engine = listening("dog");
       engine.dismiss();
       run(engine, 1);
@@ -370,7 +361,7 @@ describe("PetEngine", () => {
     });
 
     it("cuts a stretch short to stop for an invite", () => {
-      vi.spyOn(Math, "random").mockReturnValue(0.33); // decide() picks a stretch
+      vi.spyOn(Math, "random").mockReturnValue(0.33);
       const engine = make("dog");
       run(engine, 3);
       expect(until(engine, () => engine.frame().name === "crouch" || engine.frame().name === "idle1", 5)).toBe(true);

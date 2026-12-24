@@ -35,7 +35,6 @@ const off = "border-transparent hover:bg-foreground/5";
 const action =
   "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-foreground/40";
 
-/** A still of the species' idle frame in the chosen coat. */
 function Preview({ species, coat }: { species: SpeciesName; coat: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -56,7 +55,6 @@ function Preview({ species, coat }: { species: SpeciesName; coat: string }) {
   );
 }
 
-/** `onClose` closes the menu, for actions that move focus elsewhere. */
 export default function PawPanel({ onClose }: { onClose?: () => void }) {
   const { species, coat, enabled, talk } = usePetPreference();
   const Treat = TREAT_ICON[species];
@@ -95,7 +93,6 @@ export default function PawPanel({ onClose }: { onClose?: () => void }) {
       </div>
 
       <div className="flex flex-col border-t border-foreground/10 pt-1.5">
-        {/* The AI assistant; works with the pet hidden too (a plain panel opens). */}
         <button
           type="button"
           onClick={() => {

@@ -8,17 +8,12 @@ import type { Photo } from "@/data";
 const control =
   "flex items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-sm transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/40";
 
-/**
- * One photo at a time, full width. Swipe or trackpad-scroll on the track
- * (native scroll-snap), or use the arrows and dots.
- */
 export default function PhotoCarousel({
   photos,
   label,
   className = "",
 }: {
   photos: Photo[];
-  /** Names the carousel for screen readers, e.g. the stop's title. */
   label: string;
   className?: string;
 }) {
@@ -42,7 +37,6 @@ export default function PhotoCarousel({
     >
       <ul
         ref={trackRef}
-        // Lenis would turn sideways trackpad swipes into page scroll; let them through.
         data-lenis-prevent-horizontal
         onScroll={(e) => {
           const t = e.currentTarget;
