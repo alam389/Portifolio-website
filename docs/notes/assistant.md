@@ -8,7 +8,7 @@ The body is plain text: `aside RS answer US question\nquestion…`, where RS is 
 - The model writes `aside`, `---`, answer, `+++`, questions. `splitAside` and `splitFollowUps` convert that while streaming.
 - `splitAside`: no delimiter within `MAX_PREFIX` characters means the model skipped the aside. A one-line reply with no delimiter is the answer, not an aside. Blank lines after the delimiter are dropped even if they arrive in a later chunk.
 - `cleanAside` drops anything long or that could be a fact (digits, links, emails): the pet must never state things about Anthony.
-- `splitFollowUps` holds back a chunk's end while it could still become the delimiter (`MAYBE_DELIMITER`). `BARE_DELIMITER` is the model stopping right after it.
+- `splitFollowUps` holds back a chunk's end while it could still become the delimiter (`MAYBE_DELIMITER`). `BARE_DELIMITER` is the model stopping right after it. The model sometimes leaves `+++` on the end of the answer's last line, so only whitespace has to come before it.
 - `sseToText` keeps `choices[0].delta.content`, ignores comments (OpenRouter's keep-alives) and `[DONE]`, and errors on an in-band `error` event.
 
 ## Client-safe files
