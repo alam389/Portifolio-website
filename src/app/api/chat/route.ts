@@ -1,12 +1,11 @@
 import { NextResponse, after, type NextRequest } from "next/server";
-import { ASIDE_SEP, parseRelayed, splitAside } from "@/lib/assistant/aside";
 import { parseFollowUps, splitFollowUps } from "@/lib/assistant/followUps";
 import { refuseReason, type ChatMessage } from "@/lib/assistant/guard";
 import { MAX_MESSAGE } from "@/lib/assistant/limits";
 import { loadHistory, modelCallsSince, recordStream, saveChat, type ChatRecord } from "@/lib/assistant/log";
 import { streamAnswer } from "@/lib/assistant/openrouter";
 import { pageContext } from "@/lib/assistant/page";
-import { refusal, systemPrompt } from "@/lib/assistant/prompt";
+import { refusal, systemPrompt, turnNote } from "@/lib/assistant/prompt";
 import { RateLimiter } from "@/lib/assistant/rateLimit";
 import { SECTION_IDS, serialize } from "@/lib/assistant/serialize";
 import { isPet, soulOf } from "@/lib/assistant/souls";
@@ -70,7 +69,6 @@ export async function POST(req: NextRequest) {
   const pet = isPet(rawPet) ? rawPet : null;
   const soul = pet && soulOf(pet);
   const relay = pet && soul ? { pet, soul } : undefined;
-  const prefix = pet ? ASIDE_SEP : "";
 
   const base = { ...where, pet, question };
   const save = (record: Omit<ChatRecord, keyof typeof base | "duration_ms">) =>
@@ -80,7 +78,7 @@ export async function POST(req: NextRequest) {
   if (refused) {
     const reply = refusal(refused);
     save({ answer: reply, outcome: "refused", refused_reason: refused });
-    return text(prefix + reply);
+    return text(reply);
   }
 
   const sent = { sections: [...SECTION_IDS], model: ANSWER_MODELS[0] };
@@ -90,24 +88,18 @@ export async function POST(req: NextRequest) {
       models: ANSWER_MODELS,
       system: systemPrompt([...SECTION_IDS], sections, { page, relay }),
       messages,
+      note: turnNote(pet),
       signal: req.signal,
       onModel: (model) => (sent.model = model),
     });
-    const relayed = relay
-      ? answer.pipeThrough(splitAside())
-      : prefix
-        ? answer.pipeThrough(prepend(prefix))
-        : answer;
-    const { stream, finished } = recordStream(relayed.pipeThrough(splitFollowUps(question)), req.signal);
+    const { stream, finished } = recordStream(answer.pipeThrough(splitFollowUps(question)), req.signal);
     after(async () => {
       const { text, complete } = await finished;
-      const { answer: said } = parseFollowUps(text);
-      const { aside, answer } = prefix ? parseRelayed(said) : { aside: null, answer: said };
+      const { answer } = parseFollowUps(text);
       await saveChat({
         ...base,
         ...sent,
         answer,
-        aside,
         outcome: complete ? "answered" : "stopped",
         duration_ms: Date.now() - started,
       });
@@ -137,14 +129,6 @@ function parse(body: unknown): string | null {
   if (typeof raw !== "string") return null;
   const question = raw.trim();
   return question && question.length <= MAX_MESSAGE ? question : null;
-}
-
-function prepend(text: string): TransformStream<Uint8Array, Uint8Array> {
-  return new TransformStream({
-    start(out) {
-      out.enqueue(new TextEncoder().encode(text));
-    },
-  });
 }
 
 const textHeaders = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" };

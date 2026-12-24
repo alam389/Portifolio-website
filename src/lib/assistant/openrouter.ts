@@ -15,6 +15,7 @@ export async function streamAnswer(opts: {
   models: string[];
   system: string;
   messages: ChatMessage[];
+  note?: string;
   signal: AbortSignal;
   onModel?: (model: string) => void;
 }): Promise<ReadableStream<Uint8Array>> {
@@ -26,7 +27,11 @@ export async function streamAnswer(opts: {
       stream: true,
       max_tokens: 1024,
       reasoning: { effort: "low", exclude: true },
-      messages: [{ role: "system", content: opts.system }, ...opts.messages],
+      messages: [
+        { role: "system", content: opts.system },
+        ...opts.messages,
+        ...(opts.note ? [{ role: "system", content: opts.note }] : []),
+      ],
     }),
     signal: opts.signal,
     cache: "no-store",

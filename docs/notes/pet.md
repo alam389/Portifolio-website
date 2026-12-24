@@ -45,7 +45,7 @@
 `Math.random` is pinned: 0.5 spawns the pet at x 476 (centre 500) and keeps it still once down; 0.9 always walks and steps off edges; 0.1 spawns at x 335 beside the shelf and jumps when it can. Some idle moods (stretch, look, shake) can't be interrupted, which is why some tests pin it.
 
 ## Speech
-Read `souls/<species>.md` before writing a line. The pet never states facts about Anthony; the answer under its aside is the assistant's.
+Read `souls/<species>.md` before writing a line. The fixed lines never state facts about Anthony. The answer is told in the pet's voice from the assistant's facts; "Telling the answer" in each soul is the brief for it.
 
 ## Sprites
 16 rows of 16 characters, facing right. `.` is transparent; other characters are palette keys, so recolouring never touches frames. Author fills only: the outline is added at load to every transparent pixel touching a filled one (4 neighbours, which keeps corners soft). Uppercase is the behind layer and casts no outline. The outline colour `o` is per theme, and the first coat is the default.

@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
-import { relayHello, relayLine } from "@/components/pet/speech";
+import { relayHello, relayThinking } from "@/components/pet/speech";
 import type { SpeciesName } from "@/components/pet/sprites";
 import { Composer, Linkified, Suggestions, Thinking, iconButton } from "./parts";
 import type { AssistantChatState } from "./useAssistantChat";
@@ -36,8 +36,7 @@ export default function PetBubble({
   const ask = (text: string) =>
     void send(text, {
       pet: species,
-      aside: relayLine(species, "aside"),
-      thinking: relayLine(species, "thinking"),
+      thinking: relayThinking(species),
     });
 
   return (
@@ -77,9 +76,6 @@ export default function PetBubble({
               </p>
               {answer && (
                 <div className={`mt-2 whitespace-pre-wrap ${answer.error ? "text-muted" : "text-foreground/85"}`}>
-                  {answer.relay && answer.content && !answer.error && (
-                    <p className="mb-1 font-mono text-[11px] text-muted">{answer.relay.aside}</p>
-                  )}
                   {answer.content ? (
                     <Linkified text={answer.content} onNavigate={onNavigate} />
                   ) : (

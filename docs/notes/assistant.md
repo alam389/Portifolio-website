@@ -3,16 +3,18 @@
 `docs/ai-assistant.md` has the design and decisions. This is what to know when changing the code.
 
 ## Response format
-The body is plain text: `aside RS answer US question\nquestion…`, where RS is `ASIDE_SEP` (`\u001e`) and US is `FOLLOW_SEP` (`\u001f`).
-- The aside part exists only when a pet relays the chat, and then always, even if empty (then the bubble uses a fixed line from `speech.ts`). A pet whose soul can't be read gets the empty one too. A reply with no separator is treated as all answer.
-- The model writes `aside`, `---`, answer, `+++`, questions. `splitAside` and `splitFollowUps` convert that while streaming.
-- `splitAside`: no delimiter within `MAX_PREFIX` characters means the model skipped the aside. A one-line reply with no delimiter is the answer, not an aside. Blank lines after the delimiter are dropped even if they arrive in a later chunk.
-- `cleanAside` drops anything long or that could be a fact (digits, links, emails): the pet must never state things about Anthony.
+The body is plain text: `answer US question\nquestion…`, where US is `FOLLOW_SEP` (`\u001f`).
+- The model writes the answer, `+++`, questions. `splitFollowUps` converts that while streaming.
+- There's one format with or without a pet. Until 2026-12-24 a pet's reply opened with a separate reaction line (the "aside"); older rows in `twin_chats` still have it.
 - `splitFollowUps` holds back a chunk's end while it could still become the delimiter (`MAYBE_DELIMITER`). `BARE_DELIMITER` is the model stopping right after it. The model sometimes leaves `+++` on the end of the answer's last line, so only whitespace has to come before it.
 - `sseToText` keeps `choices[0].delta.content`, ignores comments (OpenRouter's keep-alives) and `[DONE]`, and errors on an in-band `error` event.
 
 ## Client-safe files
-`limits.ts`, `followUps.ts`, `starters.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `startersFor` takes the starters as arguments for that reason. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
+`limits.ts`, `followUps.ts` and `starters.ts` are used by both the route and the widget: never import `src/data` or server code there. `startersFor` takes the starters as arguments for that reason. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
+
+## Conversation (`prompt.ts`)
+- `talk` is the turn-taking rules: what the visitor just did (asked, reacted, got lost, said thanks) decides the kind and size of the reply. Test changes on whole chats, since single questions hide the repetition.
+- `turnNote` goes after the newest message. History doesn't show the `+++` part, so without a reminder the model copies its past replies and stops writing follow-ups, and it repeats their shape. It also repeats the facts rule, because short casual replies tempt the model to fill in color ("from scratch") the site never claims.
 
 ## Guard (`guard.ts`)
 There is no router: every section goes in the prompt, and one model answers. `refuseReason` only catches the obvious in code, before any model call; the answer prompt handles off-topic questions and anything subtler.

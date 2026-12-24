@@ -11,7 +11,6 @@ export interface ChatRecord {
   utm_source: string | null;
   pet: string | null;
   question: string;
-  aside?: string | null;
   answer: string | null;
   outcome: "answered" | "refused" | "stopped" | "failed";
   refused_reason?: string | null;
