@@ -1,7 +1,8 @@
 # Models the clay globe from the rasters in public/globe/.
 # Run from the repo root:
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/build-clay-globe.py
-# Optional: -- --blend <file.blend> to keep a copy that can be opened in Blender.
+# Optional: -- --blend <file.blend> to keep a copy that can be opened in Blender,
+# and --only <region id> to rebuild one region.
 #
 # Outputs in public/globe/clay/, for the world and for each region:
 #   <id>.glb            positions only; radius 1 is sea level
@@ -29,7 +30,7 @@ ELEVATION_MAX_M = 6400
 
 LAND = 0.0009
 SHORE = 0.0002
-EXAGGERATION = 6
+EXAGGERATION = 9
 SEABED = 0.0025
 EDGE_DEG = 0.9
 BLEND_DEG = 2.0
@@ -50,6 +51,11 @@ REGION = {
     "plains": [(2, 28), (6, 20)], "mask_px": 1.1, "coast_px": 1.8, "shading": 1.25, "faces": 90_000, "quality": 90,
     "step": 0.025,
 }
+
+# The Banff close-up looks at ground south of its tile. That strip takes its shape
+# from the world raster, and its fine ridges are borrowed from the Rockies
+# `shift` degrees (lng, lat) away, so they are plausible rather than surveyed.
+EXTEND = {"westlock-county-ab": {"south": 43.0, "shift": (-5.0, 5.5), "faces": 120_000}}
 
 
 # ---------- Rasters (row 0 is the south edge) ----------
@@ -255,8 +261,12 @@ class Terrain:
         metres = load(SRC / f"{prefix}elevation.webp") * ELEVATION_MAX_M
 
         h, w = relief.shape
+        if "tile_south" in spec:
+            relief, metres = self.extend(relief, metres, world)
+            h, w = relief.shape
         lat = south + (np.arange(h) + 0.5) * (north - south) / h
         area = (east - west) / w * (north - south) / h * KM_PER_DEG**2 * np.cos(np.radians(lat))
+        self.raw = (relief, metres)
         water = open_water(relief > 0.15, spec, area, self.wrap)
 
         for r, noise in spec["plains"]:
@@ -300,6 +310,37 @@ class Terrain:
         self.surface()
         if world:
             self.blend(world)
+
+    def extend(self, relief, metres, world):
+        west, south, east, north = self.bounds
+        tile_south = self.spec["tile_south"]
+        h, w = relief.shape
+        ppd = h / (north - tile_south)
+        rows = int(round((tile_south - south) * ppd))
+        lng = (west + (np.arange(w) + 0.5) * (east - west) / w)[None, :]
+        lat = (south + (np.arange(rows + h) + 0.5) / ppd)[:, None]
+        coarse_relief, coarse = (gauss(world.sample(g, lng, lat).astype(np.float32), 3) for g in world.raw)
+
+        # Fine ridges, scaled to a constant strength, and how strong they should be.
+        base = gauss(metres, 5)
+        fine = metres - base
+        strength = np.sqrt(gauss(fine**2, 14)) + 12
+        rough = lambda a: np.sqrt(np.maximum(gauss((a - gauss(a, 14)) ** 2, 22), 0))
+        ratio = np.median((strength / np.maximum(rough(base), 1))[strength > 60])
+        dx, dy = self.spec["shift"]
+        x = np.arange(w) + dx * w / (east - west)
+        x = np.abs(x).round().astype(int).clip(0, w - 1)
+        y = np.arange(rows + h) - rows + dy * ppd
+        y = (h - 1 - np.abs(h - 1 - y)).round().astype(int).clip(0, h - 1)
+        ridges = np.clip(fine / np.maximum(strength, 70), -3, 3)[y[:, None], x[None, :]]
+        made = coarse + ridges * np.clip(rough(coarse) * ratio - 12, 0, 420)
+
+        k = np.clip((lat - tile_south) / 0.6, 0, 1).astype(np.float32)
+        k = k * k * (3 - 2 * k)
+        real = lambda a: np.concatenate([np.repeat(a[:1], rows, 0), a])
+        out = made * (1 - k) + real(metres) * k
+        mask = np.where(lat < tile_south, coarse_relief, real(relief))
+        return mask, np.maximum(out, 0).astype(np.float32)
 
     def surface(self):
         """Normal (east, north) and occlusion of the land, with the sea and small lakes filled in."""
@@ -518,13 +559,24 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     bpy.ops.wm.read_factory_settings(use_empty=True)
     OUT.mkdir(exist_ok=True)
-    regions = json.loads((SRC / "manifest.json").read_text())["regions"]
+    manifest = json.loads((SRC / "manifest.json").read_text())
+    only = args[args.index("--only") + 1] if "--only" in args else None
+    # An extended region keeps its raster's own edge as `tile_south`; the site
+    # reads `south`, which is the mesh's.
+    for region in manifest["regions"]:
+        if region["id"] in EXTEND:
+            region.setdefault("tile_south", region["south"])
+            region["south"] = EXTEND[region["id"]]["south"]
+    (SRC / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
     world = Terrain(WORLD)
-    world.save_surface()
-    export(model(world, *icosphere(10)))
-    for region in regions:
-        terrain = Terrain({**REGION, **region}, world)
+    if not only:
+        world.save_surface()
+        export(model(world, *icosphere(10)))
+    for region in manifest["regions"]:
+        if only and region["id"] != only:
+            continue
+        terrain = Terrain({**REGION, **region, **EXTEND.get(region["id"], {})}, world)
         terrain.save_surface()
         export(model(terrain, *sheet(terrain.bounds, REGION["step"])))
     if "--blend" in args:

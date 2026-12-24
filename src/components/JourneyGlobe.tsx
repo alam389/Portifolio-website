@@ -33,7 +33,7 @@ const FOV = 40;
 const ARC_SEGMENTS = 96;
 
 const LAND_HEIGHT = 0.0011;
-const EXAGGERATION = 6;
+const EXAGGERATION = 9;
 const PALETTE = {
   dark: {
     land: "#a5a29e",

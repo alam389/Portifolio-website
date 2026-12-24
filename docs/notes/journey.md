@@ -8,6 +8,7 @@
 - Arrow Up/Down and Page Up/Down move one stop. Wheel and touch scroll freely. Keys typed into form fields are left alone.
 - `active` is the stop closest to filling the screen, -1 on the intro.
 - `JourneySteps` is a dot rail on desktop and a "3 / 10" pill with a list on mobile, closed by Escape or a tap outside.
+- The intro text has a soft shadow in the page colour, because it crosses land on wide screens.
 - Logos are dark marks, flipped to light on the dark theme.
 - LinkedIn suggests 670px for its embed; it's capped so the card fits short screens.
 
@@ -46,6 +47,7 @@ Plain maths: no React, DOM or three.js. Angles in degrees unless noted.
 - Its inputs are the relief and elevation images in `public/globe/`; the site itself only fetches the manifest and the meshes.
 - **`generate-globe-data.mjs` empties `public/globe/`, so run the Blender script after it.**
 - Water vertices sit below the ocean sphere, which gives a smooth shoreline, and land rises in a rounded shoulder. Rivers and ponds are filled in.
+- **The ground south of the Alberta tile (below 48°N) is partly invented.** The Banff camera looks at it, but the raster stops there. `EXTEND` takes its shape from the world raster and borrows fine ridges from the Rockies further north. The manifest's `south` is the extended mesh edge; `tile_south` is the raster's.
 - Small lakes are left out of the shading and get only a narrow rim in the mesh. With a full shoulder they looked like craters.
 - Elevation is smoothed only where it is quieter than its own noise, so plains are clean and ridges stay sharp.
 - The exporter rounds positions to 12 bits by default, which made coasts jagged; the script raises it to 17.
