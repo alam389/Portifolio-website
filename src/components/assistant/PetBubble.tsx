@@ -7,15 +7,6 @@ import type { SpeciesName } from "@/components/pet/sprites";
 import { Composer, Linkified, Starters, Thinking, iconButton } from "./parts";
 import type { AssistantChatState } from "./useAssistantChat";
 
-// The assistant talking through the pet. The pet sits down wherever it is, and
-// Pet.tsx positions this bubble (marked data-assistant-bubble) over its head every
-// frame, setting the tail's side (data-side) and position (--tail-x). Until
-// the pet has placed it, it waits in the corner where the launcher was.
-
-/**
- * Show the newest exchange, like a speech bubble would; the full history
- * still goes to the assistant, so follow-ups work.
- */
 export default function PetBubble({
   chat,
   species,
@@ -42,7 +33,6 @@ export default function PetBubble({
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [answer?.content]);
 
-  // The pet's asides are picked here, in the event, so renders stay pure.
   const ask = (text: string) =>
     void send(text, {
       pet: species,
@@ -82,7 +72,6 @@ export default function PetBubble({
               <Starters
                 starters={starters}
                 onPick={(s) => {
-                  // The buttons vanish once one's picked; keep focus in the bubble.
                   inputRef.current?.focus();
                   ask(s);
                 }}
@@ -121,7 +110,6 @@ export default function PetBubble({
           className="px-3 pb-3"
         />
 
-        {/* The tail, on the side facing the pet; hidden until the pet places the bubble. */}
         <span
           aria-hidden
           className="absolute left-(--tail-x) hidden size-2.5 -translate-x-1/2 rotate-45 border-foreground/25 bg-surface group-data-[side]:block group-data-[side=bottom]:-bottom-[6px] group-data-[side=bottom]:border-r group-data-[side=bottom]:border-b group-data-[side=top]:-top-[6px] group-data-[side=top]:border-t group-data-[side=top]:border-l"

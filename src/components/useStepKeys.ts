@@ -2,14 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-// Keys typed into these belong to the field, not the page.
 const EDITABLE = "input, textarea, select, [contenteditable]";
 
-/**
- * Arrow Up/Down and Page Up/Down call `onStep` with the direction instead of
- * nudging the page, so the keyboard moves one stop at a time. Wheel and touch
- * still scroll freely.
- */
 export function useStepKeys(onStep: (dir: 1 | -1) => void) {
   const latest = useRef(onStep);
   useEffect(() => {

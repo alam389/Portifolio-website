@@ -18,28 +18,13 @@ import { serialize } from "@/lib/assistant/serialize";
 import { isPet, soulOf } from "@/lib/assistant/souls";
 import { UTM_TOKEN } from "@/lib/assistant/visit";
 
-// The AI assistant. One Jev call guards and routes the question, then the answer
-// model streams a reply grounded only in the routed sections of src/data.
-// When the pet relays the chat, the model also writes the pet's aside in its
-// voice (from its soul), and the response is `aside SEP answer` (lib/assistant/aside).
-// Each exchange is saved to Supabase once the response is over (lib/assistant/log),
-// and that table is also the assistant's memory: the browser sends only the new
-// question, and earlier turns are read back from the database, so a visitor
-// can't put words in the assistant's mouth by forging its past replies.
-// Needs OPENROUTER_API_KEY; ASSISTANT_MODEL and ASSISTANT_ROUTER_MODEL override the models.
 const ANSWER_MODEL = process.env.ASSISTANT_MODEL ?? "deepseek/deepseek-v4.1-flash";
 const ROUTER_MODEL = process.env.ASSISTANT_ROUTER_MODEL ?? "typesafe/jev-1.13";
 
-/**
- * Model calls allowed across all visitors, counted in the database so every
- * server instance shares them (the in-memory limiter is per instance). The
- * real backstop is the credit limit on the OpenRouter key.
- */
 const HOURLY_CAP = 120;
 const DAILY_CAP = 500;
 const HOUR_MS = 60 * 60_000;
 
-// src/data is static, so serialize once per server instance.
 const sections = serialize();
 const limiter = new RateLimiter();
 
@@ -72,7 +57,6 @@ export async function POST(req: NextRequest) {
     modelCallsSince(new Date(now - HOUR_MS)),
     modelCallsSince(new Date(now - 24 * HOUR_MS)),
   ]);
-  // Uncountable (database down) doesn't block: the per-instance limiter and the key's credit limit still apply.
   if ((lastHour ?? 0) >= HOURLY_CAP || (lastDay ?? 0) >= DAILY_CAP) {
     console.warn("[assistant] spend cap reached", { lastHour, lastDay });
     return NextResponse.json(
@@ -84,14 +68,11 @@ export async function POST(req: NextRequest) {
 
   let route: Route;
   if (obviouslyNonsense(question)) {
-    // Nothing to read at all: no need to ask Jev.
     route = { kind: "refuse", reason: "nonsense" };
   } else {
     try {
       route = readDecision(await decide(decisionRequest(messages, ROUTER_MODEL), key));
     } catch (err) {
-      // Jev down or slow: send everything rather than fail, but keep a crude
-      // injection check so the guard isn't simply off. The answer prompt still holds the line.
       console.error("[assistant] router failed, using every section", err);
       route = looksLikeInjection(question) ? { kind: "refuse", reason: "injection" } : everything();
     }
@@ -102,7 +83,6 @@ export async function POST(req: NextRequest) {
   const pet = isPet(rawPet) ? rawPet : null;
   const soul = pet && soulOf(pet);
   const relay = pet && soul ? { pet, soul } : undefined;
-  // With a pet, every response starts with its (possibly empty) aside.
   const prefix = pet ? ASIDE_SEP : "";
 
   const base = { ...where, pet, question };
@@ -124,13 +104,11 @@ export async function POST(req: NextRequest) {
       messages,
       signal: req.signal,
     });
-    // A pet without a soul still gets the prefix, with no aside: the bubble uses a fixed one.
     const relayed = relay
       ? answer.pipeThrough(splitAside())
       : prefix
         ? answer.pipeThrough(prepend(prefix))
         : answer;
-    // Saved once the answer has finished streaming (or the visitor stopped it).
     const { stream, finished } = recordStream(relayed, req.signal);
     after(async () => {
       const { text, complete } = await finished;
@@ -152,11 +130,6 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/**
- * The chat's random session ID, the page it was asked from and where the
- * visitor came from, for the saved record. Anything malformed is dropped (or
- * gets a fresh ID) rather than failing the chat.
- */
 function visit(body: unknown): Pick<ChatRecord, "conversation_id" | "page" | "referrer" | "utm_source"> {
   const { conversationId, page, referrer, utmSource } = (body ?? {}) as Record<string, unknown>;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -169,7 +142,6 @@ function visit(body: unknown): Pick<ChatRecord, "conversation_id" | "page" | "re
   };
 }
 
-/** The visitor's new question; null when it's missing, empty or too long. */
 function parse(body: unknown): string | null {
   const raw = (body as { question?: unknown } | null)?.question;
   if (typeof raw !== "string") return null;
@@ -177,7 +149,6 @@ function parse(body: unknown): string | null {
   return question && question.length <= MAX_MESSAGE ? question : null;
 }
 
-/** Puts `text` in front of a stream. */
 function prepend(text: string): TransformStream<Uint8Array, Uint8Array> {
   return new TransformStream({
     start(out) {

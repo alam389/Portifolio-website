@@ -1,9 +1,5 @@
 import type { SpeciesSprites } from "./types";
 
-// Pup with floppy ears, fills only (the outline is added at load). b fur,
-// h crown sheen, d brows and belly shade, s ears, S far-side legs (unoutlined),
-// w cream muzzle, chest, paws and tail tip, c collar, y tag, e eye,
-// z closed eye, n nose, p tongue, r ball, o interior line.
 export const dog: SpeciesSprites = {
   variants: {
     golden: {

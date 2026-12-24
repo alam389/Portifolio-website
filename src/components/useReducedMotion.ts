@@ -8,7 +8,6 @@ function subscribe(onChange: () => void) {
   return () => mq.removeEventListener("change", onChange);
 }
 
-/** Whether the visitor prefers reduced motion; false on the server. */
 export function useReducedMotion() {
   return useSyncExternalStore(
     subscribe,

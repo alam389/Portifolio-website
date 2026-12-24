@@ -3,14 +3,12 @@ import type { ReactNode } from "react";
 import JumpLinks from "@/components/JumpLinks";
 import type { InterestSection } from "./sections";
 
-/** The frame of a full interest page: back link, title, intro, jump links. */
 export default function SectionPage({
   section,
   subsections,
   children,
 }: {
   section: InterestSection;
-  /** Subsections actually shown; jump links appear when there are 3+. */
   subsections: { id: string; label: string }[];
   children: ReactNode;
 }) {
@@ -26,14 +24,12 @@ export default function SectionPage({
       </Link>
       <h1 className="mt-6 text-3xl font-semibold tracking-tight">{title}</h1>
       <p className="mt-2 max-w-md text-foreground/60">{intro}</p>
-      {/* Two short subsections are a glance apart; links only pay off at 3+. */}
       {subsections.length > 2 && <JumpLinks links={subsections} />}
       {children}
     </div>
   );
 }
 
-/** A titled block on a full interest page; `id` is the jump-link target. */
 export function Subsection({
   id,
   title,

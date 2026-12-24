@@ -6,10 +6,6 @@ export interface Food {
   colors: Variant;
 }
 
-// Each species' treat, fills only (the outline is added at load). They lie on
-// their side with a column of padding so the outline fits.
-
-// Fish, head left. b scales, w belly, t tail, e eye.
 const fish: Frame = [
   "...........",
   "....bbb..t.",
@@ -20,7 +16,6 @@ const fish: Frame = [
   "...........",
 ];
 
-// Bone. w bone, s underside shade.
 const bone: Frame = [
   "............",
   ".ww......ww.",
@@ -30,7 +25,6 @@ const bone: Frame = [
   "............",
 ];
 
-// Carrot, point left, leaves right. c carrot, d ridges, g leaves.
 const carrot: Frame = [
   ".............",
   "....ccccc.g..",
@@ -66,10 +60,6 @@ export const FOOD = {
   },
 } satisfies Record<string, Food>;
 
-/**
- * The treat with a share already eaten (0 whole, 1 gone), bitten from the
- * side the pet is eating at.
- */
 export function bitten(frame: Frame, eaten: number, fromLeft: boolean): Frame {
   const width = frame[0].length;
   const cut = Math.round(width * eaten);

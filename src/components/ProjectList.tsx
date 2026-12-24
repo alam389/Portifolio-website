@@ -6,8 +6,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { projectStatusLabel, type Project, type ProjectTag } from "@/data";
 
-// Only tags some project actually uses, most common first (ties keep the
-// order they first appear in projects.ts).
 function tagCounts(projects: Project[]) {
   const counts = new Map<ProjectTag, number>();
   for (const p of projects) {
@@ -24,9 +22,6 @@ const link =
   "-my-1 py-1 pointer-coarse:-my-2.5 pointer-coarse:py-2.5 underline decoration-foreground/30 underline-offset-4 transition-colors duration-150 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/40";
 const chipActive = "border-foreground/50 bg-foreground/10 text-foreground";
 
-// Descriptions are clamped to three lines until expanded. The length is only
-// a first guess for the server render; the ResizeObserver below measures
-// whether the clamp actually cut anything at the current width.
 const LONG_DESCRIPTION = 220;
 
 function ProjectCard({
@@ -42,8 +37,6 @@ function ProjectCard({
   const [long, setLong] = useState(p.description.length > LONG_DESCRIPTION);
   const description = useRef<HTMLParagraphElement>(null);
 
-  // Measure only while clamped: once open the text is never cut, but the
-  // toggle must stay so it can be closed again.
   useEffect(() => {
     const el = description.current;
     if (!el || open) return;
@@ -78,8 +71,6 @@ function ProjectCard({
           style={{ width: "calc(100% + 2.5rem)" }}
         />
       ) : (
-        // No screenshot yet: a blank panel the same size, so cards in a
-        // grid row line up.
         <div
           aria-hidden
           className="-mx-5 -mt-5 mb-5 flex aspect-video items-center justify-center border-b border-foreground/10 bg-foreground/[0.03] px-6 text-center font-display text-2xl text-foreground/25"
@@ -142,7 +133,6 @@ function ProjectCard({
           {open ? "Show less" : "Read more"}
         </button>
       )}
-      {/* Pinned to the bottom so meta lines up across a grid row. */}
       <p className="mt-auto pt-4 font-mono text-xs text-foreground/60">
         <span className="sr-only">Tags: </span>
         {p.tags.map((tag, i) => (
@@ -167,8 +157,6 @@ export default function ProjectList({ projects }: { projects: Project[] }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const tags = tagCounts(projects);
-  // The filter lives in ?tag= so a filtered view can be linked; unknown
-  // values fall back to "All".
   const requested = params.get("tag");
   const filter = tags.find(([tag]) => tag === requested)?.[0] ?? null;
   const setFilter = (tag: ProjectTag | null) =>
@@ -205,7 +193,6 @@ export default function ProjectList({ projects }: { projects: Project[] }) {
             key={tag}
             type="button"
             aria-pressed={filter === tag}
-            // Clicking the active tag again clears the filter.
             onClick={() => setFilter(filter === tag ? null : tag)}
             className={`${chip} ${filter === tag ? chipActive : chipIdle}`}
           >

@@ -29,7 +29,6 @@ const links: { href: string; label: string; icon: LucideIcon }[] = [
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
-// lucide v1 dropped brand marks, so these two are inline.
 function GitHubIcon({ size = 20, ...props }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" {...props}>
@@ -46,7 +45,6 @@ function LinkedInIcon({ size = 20, ...props }: IconProps) {
   );
 }
 
-// Socials come from profile.ts; unknown labels fall back to a plain link icon.
 const socialIcons: Record<string, ComponentType<IconProps>> = {
   GitHub: GitHubIcon,
   LinkedIn: LinkedInIcon,
@@ -83,12 +81,9 @@ function toggleTheme() {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, next);
   } catch {
-    // Storage blocked: the switch still works, it just won't be remembered.
   }
 }
 
-// The theme is only known on the client, so both icons render and CSS shows
-// the right one; that keeps server and client markup identical.
 function ThemeToggle({ size, tip }: { size: number; tip?: boolean }) {
   return (
     <button
@@ -104,7 +99,6 @@ function ThemeToggle({ size, tip }: { size: number; tip?: boolean }) {
   );
 }
 
-// A section stays highlighted on its subpages (/interests/ai); Home only on "/".
 function isCurrent(href: string, pathname: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -114,7 +108,6 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Desktop: floating rail sized to its contents, centered on the left edge */}
       <aside className="fixed top-1/2 left-4 z-30 hidden w-14 -translate-y-1/2 flex-col items-center rounded-[20px] border border-foreground/10 bg-surface/90 py-3 shadow-lg shadow-black/40 light:shadow-black/10 backdrop-blur-md md:flex">
         <Link
           href="/"
@@ -171,7 +164,6 @@ export default function Sidebar() {
         </ul>
       </aside>
 
-      {/* Mobile: fixed bottom bar with the page links and theme toggle */}
       <nav
         aria-label="Main"
         className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2 rounded-[28px] border border-foreground/10 bg-surface/90 p-2 shadow-lg shadow-black/40 light:shadow-black/10 backdrop-blur-md md:hidden"

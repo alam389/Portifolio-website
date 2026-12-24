@@ -6,7 +6,6 @@ import type { JourneyStop } from "@/data";
 
 type Props = {
   stops: JourneyStop[];
-  /** Index of the stop on screen; -1 while the intro is showing. */
   active: number;
   onSelect: (index: number) => void;
 };
@@ -14,10 +13,6 @@ type Props = {
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/40";
 
-/**
- * Shows every stop and jumps to one on click: a dot rail on the right on
- * desktop, a "3 / 10" pill with a dropdown list on mobile.
- */
 export default function JourneySteps(props: Props) {
   return (
     <>
@@ -77,7 +72,6 @@ function StepMenu({ stops, active, onSelect }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
-  // Close on Escape or a tap outside the menu.
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) => {

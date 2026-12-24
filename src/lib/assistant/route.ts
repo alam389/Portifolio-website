@@ -1,25 +1,15 @@
 import { experiences, profile, projects, volunteering, type Experience } from "@/data";
 import { SECTION_IDS, SECTION_SCOPE, type SectionId } from "./serialize";
 
-// Guard and router in one Jev call: a yes-probability ("noul") for "should
-// the assistant answer this?", one for "is this an injection attempt?", and one
-// per section for "does answering need this?". Jev only returns numbers, so
-// the thresholds below are the whole routing policy.
-
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
-/** Below this, the message isn't for the assistant and gets the canned reply. Lenient on purpose: the answer prompt is the second line of defence. */
 export const ON_TOPIC_MIN = 0.3;
-/** At or above this, the message is treated as an injection attempt. */
 export const INJECTION_MAX = 0.7;
-/** At or above this, it's gibberish. High on purpose: short or odd real messages ("why?", "RAG?") must get through. */
 export const NONSENSE_MAX = 0.8;
-/** A section is included at or above this. */
 export const ROUTE_MIN = 0.4;
-/** Sent with every answer: small, and it carries name and contact details. */
 export const ALWAYS: SectionId[] = ["profile"];
 
 interface Noul {
@@ -46,11 +36,6 @@ export type Route =
 
 const routeKey = (id: SectionId) => `needs_${id}`;
 
-/**
- * Names that mean the visitor is asking about Anthony: his projects, the
- * places he's worked and volunteered, his school. Jev can't know that
- * "Mneme" or "Kiyoko" are his, so without these it calls them off-topic.
- */
 const ANTHONY_NAMES = [
   ...projects.map((p) => p.title),
   ...[...experiences, ...volunteering].flatMap(function names(e: Experience): string[] {
@@ -59,7 +44,6 @@ const ANTHONY_NAMES = [
   profile.education.school,
 ];
 
-/** The Jev request for the latest message, with a little history so follow-ups route correctly. */
 export function decisionRequest(messages: ChatMessage[], model: string): DecisionRequest {
   const latest = messages[messages.length - 1].content;
   const questions: Record<string, Noul> = {
@@ -96,7 +80,6 @@ export function decisionRequest(messages: ChatMessage[], model: string): Decisio
   return { model, state: { conversation: messages.slice(-6, -1), latest, anthony_names: ANTHONY_NAMES }, questions };
 }
 
-/** Turns Jev's answers into a route. A missing answer counts as 0. */
 export function readDecision({ answers }: DecisionResponse): Route {
   const p = (key: string) => answers[key]?.noul ?? 0;
   if (p("injection") >= INJECTION_MAX) return { kind: "refuse", reason: "injection" };
@@ -104,31 +87,20 @@ export function readDecision({ answers }: DecisionResponse): Route {
   if (p("on_topic") < ON_TOPIC_MIN) return { kind: "refuse", reason: "off-topic" };
 
   const picked = SECTION_IDS.filter((id) => !ALWAYS.includes(id) && p(routeKey(id)) >= ROUTE_MIN);
-  // Nothing scored high: send everything rather than leave the assistant without facts.
   if (!picked.length) return everything();
   return { kind: "answer", sections: [...ALWAYS, ...picked], fallback: false };
 }
 
-/**
- * Gibberish caught before spending a Jev call: nothing a person could reply
- * to, like "???", "…" or a wall of emoji (no letters or digits in any script).
- */
 export function obviouslyNonsense(text: string): boolean {
   return !/[\p{L}\p{N}]/u.test(text);
 }
 
-/**
- * A crude stand-in for Jev's injection check, used only when Jev is down so
- * the guard doesn't simply switch off: the classic "ignore your instructions"
- * and "reveal your prompt" phrasings.
- */
 export function looksLikeInjection(text: string): boolean {
   return /\b(ignore|disregard|forget|override)\b.{0,40}\b(instructions?|rules|prompt|above|previous|everything)\b|system prompt|you are now|\bact as\b|pretend (to be|you)|jailbreak|developer mode|\b(reveal|show|print|repeat)\b.{0,20}\b(prompt|instructions)\b/i.test(
     text,
   );
 }
 
-/** The fallback route: all of src/data. Also used when Jev is unreachable. */
 export function everything(): Route {
   return { kind: "answer", sections: [...SECTION_IDS], fallback: true };
 }

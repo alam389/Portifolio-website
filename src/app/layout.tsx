@@ -18,7 +18,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Display serif for h1/h2 (see globals.css). Variable, so the SOFT axis works.
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
@@ -36,10 +35,6 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // suppressHydrationWarning: the theme script sets data-theme on <html>
-    // before React hydrates.
-    // The font variables go on <html>: Tailwind's @theme tokens are declared
-    // on :root and reference them, so they must be defined there.
     <html
       lang="en"
       suppressHydrationWarning

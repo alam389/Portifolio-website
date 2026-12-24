@@ -21,7 +21,6 @@ export default async function GithubContributions({ user }: { user: string }) {
   const data = await getContributions(user);
   if (!data) return null;
 
-  // Pad the front so the first column starts on Sunday, like GitHub's graph.
   const lead = new Date(`${data.days[0].date}T00:00:00Z`).getUTCDay();
   const cells: (Day | null)[] = [...Array(lead).fill(null), ...data.days];
 

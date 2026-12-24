@@ -1,7 +1,5 @@
 import type { Decision } from "@/data";
 
-// Architecture decision records as a numbered list. Each one is a <details>,
-// so the titles scan in a few seconds and the reasoning is a click away.
 export default function DecisionLog({ decisions }: { decisions: Decision[] }) {
   return (
     <ol className="flex flex-col divide-y divide-foreground/10 border-y border-foreground/10">

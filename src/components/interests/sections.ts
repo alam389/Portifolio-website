@@ -10,17 +10,13 @@ import {
 } from "@/data";
 import { live, paperHref } from "./Items";
 
-/** One entry previewed on the Interests overview. */
 export type Preview = {
   key: string;
-  /** Small label above the title, e.g. "Paper". */
   kind?: string;
   title: string;
   meta?: string;
-  /** Anthony's one-line take, when the entry has one. */
   takeaway?: string;
   href?: string;
-  /** Photo: a small square on index rows, the tile itself on galleries. */
   thumb?: Photo;
   draft?: string;
 };
@@ -29,17 +25,10 @@ export type InterestSection = {
   id: string;
   title: string;
   intro: string;
-  /**
-   * How the overview shows it: "index" for text rows (reading lists),
-   * "gallery" for photo tiles under Hobbies.
-   */
   layout: "index" | "gallery";
-  /** Preview rows per subsection, in display order. Array order is curation. */
   previews: () => Preview[][];
 };
 
-// Each subsection gets a turn, so a preview shows the range of the section
-// (a paper, a book, a podcast) rather than three of the first kind.
 export function pickPreviews(lists: Preview[][], max = 3) {
   const picked: Preview[] = [];
   for (let i = 0; picked.length < max; i++) {
@@ -50,8 +39,6 @@ export function pickPreviews(lists: Preview[][], max = 3) {
   return picked;
 }
 
-// Galleries are photo-led: within the round-robin, entries with a photo go
-// first, so a row fills with pictures before it falls back to blank tiles.
 export function pickGallery(lists: Preview[][], max = 3) {
   const photosFirst = (l: Preview[]) => [...l].sort((x, y) => +!!y.thumb - +!!x.thumb);
   return photosFirst(pickPreviews(lists.map(photosFirst), max));
@@ -61,7 +48,6 @@ export function hasContent(section: InterestSection) {
   return section.previews().some((l) => l.length > 0);
 }
 
-// Adding a section: an entry here plus a page at src/app/interests/<id>/.
 export const interestSections: InterestSection[] = [
   {
     id: "ai",

@@ -1,20 +1,11 @@
 import { clamp, fall, landing, type Surface } from "./physics";
 
 const BOUNCE = 0.45;
-/** Slower landings than this stop bouncing and settle. */
 const SETTLE = 260;
-/** Rolling friction: speed decays by this factor per second. */
 const ROLL = 0.08;
-/** Seconds a ball lasts after it was last thrown. */
 const LIFETIME = 30;
-/** It blinks for this long before vanishing. */
 const FADE = 2;
 
-/**
- * The fetch ball (and, bouncing less, the pet's food): bounces, rolls, rides
- * platforms as the page scrolls and rolls off their ends. `y` is its bottom,
- * like the pet's feet, and `size` its width.
- */
 export class Ball {
   x: number;
   y: number;
@@ -22,9 +13,7 @@ export class Ball {
   vy: number;
   size: number;
   on: Surface | null = null;
-  /** In the dog's mouth: not simulated, not drawn. */
   carried = false;
-  /** Under the visitor's pointer: frozen in place, and not ageing. */
   held = false;
   private rel = 0;
   private ttl = LIFETIME;
@@ -51,12 +40,10 @@ export class Ball {
     return this.ttl < FADE;
   }
 
-  /** Let it linger a little longer once play is over, then vanish. */
   expireIn(seconds: number) {
     this.ttl = Math.min(this.ttl, seconds);
   }
 
-  /** A fresh throw from the visitor: the clock starts over. */
   refresh() {
     this.ttl = LIFETIME;
   }
@@ -68,7 +55,6 @@ export class Ball {
     this.vy = vy;
   }
 
-  /** Set down at a point on a surface (the dog dropping it). */
   place(surface: Surface, x: number) {
     this.carried = false;
     this.on = surface;
@@ -101,7 +87,6 @@ export class Ball {
         const cx = this.x + s / 2;
         if (cx < cur.left || cx > cur.right) {
           if (!cur.el) {
-            // The floor's ends are the window edges: bounce back.
             this.x = clamp(this.x, 0, cur.right - s);
             this.rel = this.x - cur.left;
             this.vx = -this.vx * 0.5;

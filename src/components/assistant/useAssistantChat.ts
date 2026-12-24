@@ -9,42 +9,24 @@ import { sessionId, visitSource } from "@/lib/assistant/visit";
 export interface Message {
   role: "user" | "assistant";
   content: string;
-  /** A failed request: shown in the chat, never saved, so never part of the history. */
   error?: boolean;
-  /**
-   * When the pet relays the answer: which pet, its aside before the answer
-   * (a fixed line, replaced by the model's own if it wrote a usable one), and
-   * what it does while waiting.
-   */
   relay?: { pet: string; aside: string; thinking: string };
 }
 
-/** An error whose message is safe to show the visitor. */
 class ChatError extends Error {}
 
 const OFFLINE = "Couldn't reach the assistant. Check your connection and try again.";
 
-/** Tells the pet what the assistant is doing; harmless when there's no pet. */
 const mood = (detail: AssistantMood) => dispatchEvent(new CustomEvent(ASSISTANT_MOOD_EVENT, { detail }));
 
-/** How often the paced answer is redrawn. */
 const TICK_MS = 50;
 
-/**
- * The conversation with /api/chat: history, streaming and stopping. Answers
- * arrive as fast as the model writes them but are shown at reading pace
- * (`Pacer`), all at once under reduced motion; `pending` lasts until the
- * whole answer is on screen, so Stop and aria-busy cover the reveal. Shared by
- * the panel and the pet's speech bubble, and kept by AssistantChat so switching
- * between them (the pet turned off mid-chat) keeps the conversation.
- */
 export function useAssistantChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [pending, setPending] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
-  // Where the visitor came from, read while the landing URL is still in place.
   useEffect(() => void visitSource(), []);
 
   async function send(text: string, relay?: Message["relay"]) {
@@ -71,7 +53,6 @@ export function useAssistantChat() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          // Only the new question: the server keeps the history.
           question: content,
           conversationId: sessionId(),
           page: location.pathname,
@@ -85,7 +66,6 @@ export function useAssistantChat() {
         throw new ChatError(body?.error ?? "Something went wrong. Try again in a moment.");
       }
       const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      // Reveal as it streams in, then until everything that arrived is shown.
       const revealed = new Promise<void>((resolve) => {
         const id = setInterval(() => {
           if (!controller.signal.aborted && !broken) show(instant ? pacer.flush() : pacer.take(performance.now()));
@@ -96,7 +76,6 @@ export function useAssistantChat() {
         }, TICK_MS);
       });
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      // With the pet, the response opens with its aside: read that off first.
       let head = relay ? "" : null;
       for (;;) {
         const { value, done } = await reader.read();
@@ -113,7 +92,6 @@ export function useAssistantChat() {
         pacer.push(head.slice(at + ASIDE_SEP.length));
         head = null;
       }
-      // No separator after all (an older server): it was all answer.
       if (head) pacer.push(head);
       pacer.end();
       await revealed;
@@ -122,11 +100,9 @@ export function useAssistantChat() {
     } catch (err) {
       broken = true;
       mood("idle");
-      // Stopped on purpose: the rest goes unsaid. Broken off: show what did arrive.
       const rest = controller.signal.aborted ? "" : pacer.flush();
       setMessages((ms) => {
         const kept = dropEmptyLast(rest ? appendToLast(ms, rest) : ms);
-        // Stopped on purpose: keep whatever streamed, say nothing.
         if (controller.signal.aborted) return kept;
         return [...kept, { role: "assistant", content: err instanceof ChatError ? err.message : OFFLINE, error: true }];
       });

@@ -1,9 +1,5 @@
 import type { SpeciesSprites } from "./types";
 
-// Bunny, fills only (the outline is added at load). b fur, g grey points
-// (ear tips, toes, back patch), d belly shade, S far-side legs (unoutlined),
-// w cotton tail and eye shine, e eye, z closed eye, p nose and inner ear,
-// k cheek blush, o interior line. "walk" is a hop: ground, push, air, land.
 export const bunny: SpeciesSprites = {
   variants: {
     white: {

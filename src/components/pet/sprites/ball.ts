@@ -1,6 +1,5 @@
 import type { Frame, Variant } from "./types";
 
-// The fetch ball, 6x6 with its outline drawn in. r red, d shade, w shine.
 export const BALL: Frame = [
   ".oooo.",
   "owwrro",

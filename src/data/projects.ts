@@ -54,8 +54,6 @@ export const projects: Project[] = [
       "The second is the pixel pet. You can pick a cat, a dog or a bunny, and it walks along the page, jumping between elements like they're platforms. You can pick it up and throw it, play fetch, feed it treats, and it talks in little speech bubbles. I wrote my own physics for it, and the sprites are 16 by 16 pixel art I authored as text, one file per animal.",
       "Beyond that there's an Interests section for the papers, books and podcasts I'm into, plus food and staying active, and a custom 404 that drops you on Null Island. It's still in progress, and I keep adding to it whenever I have an idea I want to try.",
     ],
-    // The AI assistant's pipeline and decisions. Every line restates docs/ai-assistant.md
-    // or the code in src/lib/assistant, src/components/assistant and src/app/api/chat.
     architecture: {
       title: "My AI assistant: how a question becomes an answer",
       summary:
@@ -282,7 +280,6 @@ export const projects: Project[] = [
       "On a held-out test set of 5,394 images it scores 99.98%, with exactly one mistake: an H read as an I. I'll be honest about that number, though. The split is random, so the same volunteers show up in training and test, and splitting by person would give a fairer score. Some signs also just can't be told apart from a single frame, like 2 and V, 6 and W, 0 and O, and J and Z are motion signs. Live, it works well if your whole hand and wrist are in frame at arm's length, like the dataset photos.",
       "The biggest thing I took from it: a great validation score means nothing until you test it in the real conditions people will use it in. Our first version looked fine on paper and fell apart on a webcam.",
     ],
-    // Every line here restates the description or story above.
     architecture: {
       steps: [
         {

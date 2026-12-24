@@ -3,17 +3,11 @@ import type { RefuseReason } from "./route";
 import type { SectionId } from "./serialize";
 import type { Pet } from "./souls";
 
-/** The pet relaying the chat, if any, and its soul. */
 export interface Relay {
   pet: Pet;
   soul: string;
 }
 
-/**
- * The answer model's system prompt: the rules, then only the routed sections.
- * With a `relay`, the model also writes the pet's aside before the answer, in
- * the format `splitAside` (aside.ts) expects.
- */
 export function systemPrompt(sections: SectionId[], text: Record<SectionId, string>, relay?: Relay): string {
   const facts = sections.map((id) => text[id]).filter(Boolean).join("\n\n");
   const rules = [
@@ -39,7 +33,6 @@ function relayRules({ pet, soul }: Relay): string {
   ].join("\n");
 }
 
-/** What the assistant says when the guard turns a message away. No model call. */
 export function refusal(reason: RefuseReason): string {
   if (reason === "nonsense") {
     return "I didn't quite catch that. Ask me about Anthony's work, projects, background or interests.";

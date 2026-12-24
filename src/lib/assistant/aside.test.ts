@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ASIDE_SEP, cleanAside, parseRelayed, splitAside } from "./aside";
 
-/** Streams `chunks` through splitAside and returns the whole output. */
 async function run(chunks: string[]) {
   const encoder = new TextEncoder();
   const source = new ReadableStream<Uint8Array>({

@@ -2,7 +2,6 @@ import { Vector3 } from "three";
 
 const DEG = Math.PI / 180;
 
-/** Lat/lng in degrees to a point on a sphere. lng 0 faces +z. */
 export function toVec3(lat: number, lng: number, radius = 1, out = new Vector3()) {
   const phi = lat * DEG;
   const theta = lng * DEG;
@@ -13,7 +12,6 @@ export function toVec3(lat: number, lng: number, radius = 1, out = new Vector3()
   );
 }
 
-/** Spherical interpolation between two unit vectors. */
 export function slerp(a: Vector3, b: Vector3, t: number, out = new Vector3()) {
   const angle = a.angleTo(b);
   if (angle < 1e-6) return out.copy(a);
@@ -27,15 +25,8 @@ export function slerp(a: Vector3, b: Vector3, t: number, out = new Vector3()) {
   );
 }
 
-/* ---------- Terrain data ---------- */
-
 export const EARTH_RADIUS_M = 6_371_000;
-/** Max elevation encoded in the elevation textures (255 = this many metres). */
 export const ELEVATION_MAX_M = 6400;
-/**
- * Relief pixels brighter than this are land. scripts/generate-globe-data.mjs
- * writes water as black and keeps all land at or above 0.3.
- */
 export const LAND_CUTOFF = 0.15 * 255;
 
 export type Bounds = { west: number; south: number; east: number; north: number };
@@ -47,7 +38,6 @@ export type GlobeManifest = {
 
 export const WORLD: Bounds = { west: -180, south: -90, east: 180, north: 90 };
 
-/** Loads an image and reads back its pixels (red channel used as greyscale). */
 export async function loadPixels(url: string) {
   const image = new Image();
   image.src = url;
@@ -63,23 +53,13 @@ export async function loadPixels(url: string) {
 }
 
 export type Particles = {
-  /** [lng, lat] in degrees per particle. */
   lngLat: Float32Array;
-  /** Two independent 0..1 randoms per particle: shading/size, and fade order. */
   rand: Float32Array;
   count: number;
 };
 
 const yieldToMain = () => new Promise<void>((r) => setTimeout(r, 0));
 
-/**
- * Scatters particles over the land pixels of a relief image covering
- * `bounds`, about `spacingKm` apart. Each land pixel gets particles in
- * proportion to its true area, jittered slightly past its edges so coasts
- * come out fuzzy. The result is shuffled, so drawing any prefix of it gives
- * an even thinning of the whole set (used for the performance tiers).
- * Works in row chunks and yields between them to keep scrolling smooth.
- */
 export async function scatterLand(
   relief: { data: Uint8ClampedArray; width: number; height: number },
   bounds: Bounds,
@@ -91,7 +71,6 @@ export async function scatterLand(
   const kmPerDeg = (EARTH_RADIUS_M / 1000) * DEG;
   const perKm2 = 1 / (spacingKm * spacingKm);
 
-  // Expected particle count, to size the buffers.
   let landPixels = 0;
   let expected = 0;
   for (let y = 0; y < height; y++) {
@@ -117,7 +96,6 @@ export async function scatterLand(
       if (data[(y * width + x) * 4] <= LAND_CUTOFF) continue;
       let k = Math.floor(perPixel + Math.random());
       while (k-- > 0 && n < capacity) {
-        // Jitter up to a third of a pixel past each edge for fuzzy coasts.
         lngLat[n * 2] = bounds.west + (x - 0.33 + Math.random() * 1.66) * dLng;
         lngLat[n * 2 + 1] = bounds.north - (y - 0.33 + Math.random() * 1.66) * dLat;
         rand[n * 2] = Math.random();
@@ -127,7 +105,6 @@ export async function scatterLand(
     }
   }
 
-  // Fisher-Yates shuffle so any prefix is an even sample.
   for (let i = n - 1; i > 0; i--) {
     if (i % 200_000 === 0) await yieldToMain();
     const j = Math.floor(Math.random() * (i + 1));

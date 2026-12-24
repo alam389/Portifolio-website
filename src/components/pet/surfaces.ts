@@ -1,7 +1,5 @@
 import type { Surface, World } from "./physics";
 
-// Page elements whose top edge the pet can stand on. Opt an element in with
-// data-pet-platform, or out (with everything inside it) with data-pet-ignore.
 const PLATFORMS = [
   "body > aside",
   "body > nav",
@@ -13,24 +11,14 @@ const PLATFORMS = [
   "[data-pet-platform]",
 ].join(", ");
 
-/** The platform list and geometry are refreshed at least this often (route changes, layout shifts). */
 const REFRESH_MS = 500;
 
-/** The live page as the pet's world. */
 export interface PageSurfaces extends World {
-  /** The viewport floor; mutated in place when the window resizes. */
   readonly floor: Surface;
-  /**
-   * What the pet can stand on now. Geometry is measured again only after a
-   * scroll or resize, or once REFRESH_MS has passed, so a pet idling on a
-   * still page costs no layout reads. The returned array and its surfaces are
-   * never mutated; a fresh measurement returns new ones.
-   */
   surfaces(): Surface[];
   dispose(): void;
 }
 
-/** @param minWidth platforms narrower than this are too small to walk on. */
 export function trackSurfaces(minWidth: () => number): PageSurfaces {
   const floor: Surface = { el: null, left: 0, right: innerWidth, top: innerHeight };
   let platforms: Element[] = [];
@@ -46,7 +34,6 @@ export function trackSurfaces(minWidth: () => number): PageSurfaces {
     floor.right = innerWidth;
     floor.top = innerHeight;
   };
-  // Capture so scrolling inside nested containers counts too.
   addEventListener("scroll", onScroll, { passive: true, capture: true });
   addEventListener("resize", onResize);
 

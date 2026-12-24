@@ -52,11 +52,6 @@ function Tile({ preview: p, fallbackHref }: { preview: Preview; fallbackHref: st
   );
 }
 
-/**
- * A hobby on the overview: its label in a narrow left column (above the
- * photos below lg), and up to three photo tiles. On phones the tiles become
- * a swipeable row rather than shrinking to thumbnails.
- */
 export default function SectionGallery({ section }: { section: InterestSection }) {
   const { id, title, intro } = section;
   const href = `/interests/${id}`;

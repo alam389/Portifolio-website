@@ -2,28 +2,21 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Activity, Book, Dish, Paper, Podcast, Restaurant } from "@/data";
 
-// Drafts are visible while editing locally but never ship.
 const showDrafts = process.env.NODE_ENV !== "production";
 export function live<T extends { draft?: string }>(entries: T[]) {
   return showDrafts ? entries : entries.filter((e) => !e.draft);
 }
 
-// Cities in the order they first appear in restaurants.ts.
 export function byCity(list: Restaurant[]) {
   const groups = new Map<string, Restaurant[]>();
   for (const r of list) groups.set(r.city, [...(groups.get(r.city) ?? []), r]);
   return [...groups];
 }
 
-/** Where a paper's title links: its summary page if it has one, else the paper. */
 export function paperHref(paper: Paper) {
   return paper.summary ? `/interests/ai/papers/${paper.id}` : paper.url;
 }
 
-/**
- * A link title with its arrow (→ to a page here, ↗ off-site). The arrow is
- * glued to the last word so a long title never wraps it onto a line alone.
- */
 export function ArrowTitle({ title, external }: { title: string; external: boolean }) {
   const cut = title.lastIndexOf(" ") + 1;
   return (
@@ -51,7 +44,6 @@ export function DraftBadge({ note }: { note: string }) {
   );
 }
 
-/** Plain-text metadata (topics, facts). Not pills: pills here are links. */
 export function MetaList({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
@@ -130,8 +122,6 @@ export function BookItem({ book }: { book: Book }) {
   );
 }
 
-// Spotify's player for a show or episode link; theme=0 is its dark-gray
-// variant, the closest it gets to the site's grayscale.
 function SpotifyEmbed({ url, kind, title }: { url: string; kind: "audio" | "video"; title: string }) {
   const [, type, id] = new URL(url).pathname.split("/");
   if (type !== "show" && type !== "episode") return null;

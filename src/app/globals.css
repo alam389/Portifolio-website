@@ -1,14 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  /* Dark is the default; <html data-theme> is set before paint by the
-     inline script in layout.tsx and flipped by the sidebar toggle. */
   color-scheme: dark;
   --background: #0a0a0a;
   --foreground: #ededed;
-  --surface: #171717; /* floating panels: sidebar, tooltips */
-  /* Secondary text (bylines, labels, meta). Solid rather than an alpha of
-     --foreground so small text keeps AA contrast: 5.7:1 here, 5.1:1 light. */
+  --surface: #171717;
   --muted: #8a8a8a;
 }
 
@@ -20,7 +16,6 @@
   --muted: #6b6b6b;
 }
 
-/* `light:` utilities for the few spots tokens can't cover (e.g. shadows). */
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
 @theme inline {
@@ -33,7 +28,6 @@
   --font-display: var(--font-fraunces);
 }
 
-/* Lenis: required rules so native smooth scroll doesn't fight it */
 html.lenis,
 html.lenis body {
   height: auto;
@@ -53,9 +47,6 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
-/* Page and section headings get the display serif; everything else stays
-   Geist. SOFT rounds Fraunces' terminals so it reads warm, not bookish.
-   In the base layer so a font utility (e.g. font-mono on a label) still wins. */
 @layer base {
   h1,
   h2 {
@@ -64,7 +55,6 @@ body {
   }
 }
 
-/* Pac-Man on the GitHub contribution graph: the mouth opens and closes. */
 @keyframes pac-chomp {
   0%,
   100% {

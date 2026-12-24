@@ -16,7 +16,6 @@ import {
   type Theme,
 } from "./sprites";
 
-// Fixed panel colors, so both themes show side by side whatever the site theme.
 const PANEL: Record<Theme, { bg: string; fg: string }> = {
   light: { bg: "#fafafa", fg: "rgba(23,23,23,0.6)" },
   dark: { bg: "#0a0a0a", fg: "rgba(237,237,237,0.6)" },
@@ -79,7 +78,6 @@ function Sprite({
   );
 }
 
-/** The walk cycle actually moving, back and forth, to judge pace vs. legs. */
 function WalkTrack({
   species,
   coat,

@@ -11,7 +11,6 @@ import { scrollToY } from "./SmoothScroll";
 import { useReducedMotion } from "./useReducedMotion";
 import { useStepKeys } from "./useStepKeys";
 
-// three.js only loads on this page, and only in the browser.
 const JourneyGlobe = dynamic(() => import("./JourneyGlobe"), { ssr: false });
 
 const path = new FlightPath(journey);
@@ -31,9 +30,6 @@ export default function Journey() {
   const sectionHeight = useRef(1);
   const reducedMotion = useReducedMotion();
 
-  // Each section is one viewport tall, so progress is how many viewports
-  // the reader has scrolled past the intro: 0 = first stop's card fills
-  // the screen, -1 = intro, 1.5 = halfway between the second and third.
   useEffect(() => {
     const measure = () => {
       const el = containerRef.current;
@@ -53,12 +49,9 @@ export default function Journey() {
     [],
   );
 
-  // Where paging is headed: -1 = intro, 0..n-1 = stops, n = the footer below.
-  // Follows the scroll position whenever no step is animating.
   const target = useRef(-1);
   const busyUntil = useRef(0);
 
-  // The stop whose card is closest to filling the screen; -1 on the intro.
   const [active, setActive] = useState(-1);
   useEffect(() => {
     const update = () => {
@@ -75,7 +68,6 @@ export default function Journey() {
     };
   }, [getProgress]);
 
-  // Scroll so stop i's card fills the screen (i = n: the page's end).
   const goTo = (i: number) => {
     const duration = pagingDuration(target.current, i);
     const y =
@@ -87,7 +79,6 @@ export default function Journey() {
     scrollToY(y, duration);
   };
 
-  // Arrow and Page keys move one stop; pressing again mid-flight keeps going.
   useStepKeys((dir) => {
     const next = Math.max(-1, Math.min(journey.length, target.current + dir));
     if (next !== target.current) goTo(next);
@@ -136,7 +127,6 @@ export default function Journey() {
                   />
                 )}
                 {stop.logo && (
-                  // Logos are dark marks; flip them to light on the dark theme.
                   <Image
                     src={stop.logo.src}
                     alt={stop.logo.alt}
@@ -166,7 +156,6 @@ export default function Journey() {
                   </p>
                 )}
                 {stop.embed && (
-                  // LinkedIn's suggested 670px, capped so the card fits short screens.
                   <iframe
                     src={stop.embed.src}
                     title={stop.embed.title}

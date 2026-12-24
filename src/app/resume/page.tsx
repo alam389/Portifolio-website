@@ -6,7 +6,6 @@ export const metadata: Metadata = { title: "Resume | Anthony Lam" };
 const linkClass =
   "inline-flex items-center gap-1.5 rounded-md border border-foreground/20 px-3 py-1.5 text-sm transition-colors hover:border-foreground/50";
 
-// Back-link targets by `?from=`; anything else returns to About.
 const BACK = {
   experience: { href: "/experience", label: "Experience" },
 } as const;
@@ -39,8 +38,6 @@ export default async function Resume({
           </a>
         </div>
       </div>
-      {/* Mobile browsers often can't render PDFs inline; the buttons above
-          cover that case. */}
       <iframe
         src="/api/resume?view#view=FitH"
         title="Anthony Lam's resume"

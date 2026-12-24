@@ -9,10 +9,6 @@ import type {
 
 const MOCK = "Placeholder. Replace with a real entry or delete.";
 
-// Everything here is a placeholder until replaced. Draft entries only render
-// in dev, so production shows nothing that isn't real.
-
-/** One-line intros: the Interests overview, then each section. */
 export const interestIntros = {
   overview: "What I read, cook and do for fun.",
   ai: "What I've been reading and listening to.",
@@ -232,8 +228,6 @@ export const books: Book[] = [
   },
 ];
 
-// A whole show, or one episode (with `episode` and `date`) when the takeaway
-// is about something specific that was said.
 export const podcasts: Podcast[] = [
   {
     id: "bloomberg-tech",
@@ -259,8 +253,6 @@ export const podcasts: Podcast[] = [
   },
 ];
 
-// Photos go in public/interests/cooking/ and are referenced as
-// "/interests/cooking/<file>". Dishes without one get a name-only card.
 export const dishes: Dish[] = [
   { id: "dish-one", name: "Dish name", note: "Go-to weeknight meal", draft: MOCK },
   { id: "dish-two", name: "Dish name", cuisine: "Cuisine", draft: MOCK },
