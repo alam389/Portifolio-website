@@ -124,7 +124,7 @@ export const projects: Project[] = [
         context:
           "All of src/data is about 12k tokens, which fits in one prompt. The first version used a separate decision model to pick the sections each question needed.",
         decision:
-          "Drop the decision model. Every question goes to the answer model with all of the site's data.",
+          "Drop the decision model. Every question goes to the answer model with all of the site's data, plus the page the visitor is on.",
         consequences:
           "There's one model to depend on and no way to pick the wrong section. Every answer pays for the whole site's worth of tokens, and that grows as the site does.",
         alternatives: [

@@ -38,6 +38,6 @@
 
 **Assistant (`assistant.ts`):** only what the assistant needs that the site doesn't show.
 - `facts` are common visitor questions. The answers are Anthony's to write, in first person; the assistant may rephrase but not add to them.
-- `starters` must be answerable from `src/data`.
+- `starters` and `pageStarters` must be answerable from `src/data`. `pageStarters` is keyed by path and also covers pages underneath that have none.
 - `privacyNote` must say chats are saved, because they are.
 - `voice` is how it talks ("Short answers, no buzzwords"); `offLimits` are topics it declines, such as salary.

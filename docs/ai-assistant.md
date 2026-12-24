@@ -35,6 +35,10 @@ visitor question
 
 When the pet relays the chat, the request carries `pet`, and the answer prompt gets that pet's soul (`src/components/pet/souls/<pet>.md`) plus a rule to write one line in its voice before the answer: at most 8 words, no facts, numbers, names or links. The model replies `aside`, `---`, answer; `splitAside` (`src/lib/assistant/aside.ts`) separates them while streaming and drops any aside that looks fact-like or runs long, in which case the bubble uses a fixed line from `speech.ts`. Saved apart in `twin_chats.pet` / `twin_chats.aside`, so `answer` is the assistant's words only. The pets hand over with lines like "here:" or "found it:", never "he says:", since the answer isn't a quote from Anthony.
 
+## Knowing the page
+
+Added 2026-12-24. The request already carried `page`; now `pageContext` (`src/lib/assistant/page.ts`) looks it up and passes a label to the answer prompt, so "how does this work?" means the page being viewed. The raw path never reaches the model: unknown paths are dropped. On a project or paper page that item's facts are always in the prompt; for papers that means the full summary, which the interests section leaves out. Starters per page live in `assistant.pageStarters`; pages without their own use their parent's, then the general ones.
+
 ## Data the assistant reads
 
 All from `@/data`, the same modules the site renders, so the site and the assistant never disagree.

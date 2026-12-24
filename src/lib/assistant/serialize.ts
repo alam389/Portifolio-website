@@ -40,7 +40,7 @@ function experience(e: Experience, depth = 0): string {
   return [heading, body, ...subroles].filter(Boolean).join("\n");
 }
 
-function project(p: Project): string {
+export function projectText(p: Project): string {
   return lines(
     `### ${p.title}: ${p.tagline}`,
     `Status: ${projectStatusLabel[p.status]}${p.period ? ` · ${p.period}` : ""}`,
@@ -94,7 +94,7 @@ function experienceSection(): string {
 }
 
 function projectsSection(): string {
-  return ["## Projects", ...projects.map(project)].join("\n\n");
+  return ["## Projects", ...projects.map(projectText)].join("\n\n");
 }
 
 function journeySection(): string {

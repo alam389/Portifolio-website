@@ -10,6 +10,48 @@ export const assistant: Assistant = {
     "What is he working on right now?",
     "How did he build this site?",
   ],
+  pageStarters: {
+    "/experience": [
+      "What was his biggest win at McGregor-Allsop?",
+      "What does he do at Kiyoko Beauty?",
+      "Has he led a team?",
+    ],
+    "/projects": [
+      "Which projects use RAG?",
+      "What did he build at hackathons?",
+      "What is Mneme?",
+    ],
+    "/projects/portfolio": [
+      "How does the AI assistant work?",
+      "Why a pixel pet?",
+      "How was the Journey globe built?",
+    ],
+    "/projects/asl-digits": [
+      "What went wrong in the first version?",
+      "How accurate is it, really?",
+      "Why a CNN?",
+    ],
+    "/journey": [
+      "Where did Anthony grow up?",
+      "What was the meditation retreat?",
+      "Where has he worked?",
+    ],
+    "/interests": [
+      "What is he reading?",
+      "Which AI papers has he read?",
+      "What podcasts does he listen to?",
+    ],
+    "/interests/ai/papers": [
+      "What problem does this paper tackle?",
+      "What did it find?",
+      "What are its limitations?",
+    ],
+    "/resume": [
+      "What are his strongest skills?",
+      "What results has he had at work?",
+      "When does he graduate?",
+    ],
+  },
   privacyNote: "Chats are saved so Anthony can improve the assistant.",
   voice: [],
   offLimits: [],

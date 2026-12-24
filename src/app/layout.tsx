@@ -47,7 +47,12 @@ export default function RootLayout({
         <SmoothScroll />
         <Sidebar />
         <PetMount />
-        <AssistantChat greeting={assistant.greeting} starters={assistant.starters} privacyNote={assistant.privacyNote} />
+        <AssistantChat
+          greeting={assistant.greeting}
+          starters={assistant.starters}
+          pageStarters={assistant.pageStarters}
+          privacyNote={assistant.privacyNote}
+        />
         <div className="md:pl-18">
           <main className="mx-auto box-content max-w-3xl px-6 pt-10 pb-28 md:px-16 md:py-16">
             {children}

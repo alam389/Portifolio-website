@@ -11,12 +11,15 @@ The body is plain text: `aside RS answer`, where RS is `ASIDE_SEP` (`\u001e`).
 - `sseToText` keeps `choices[0].delta.content`, ignores comments (OpenRouter's keep-alives) and `[DONE]`, and errors on an in-band `error` event.
 
 ## Client-safe files
-`limits.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
+`limits.ts`, `starters.ts` and `aside.ts` are used by both the route and the widget: never import `src/data` or server code there. `startersFor` takes the starters as arguments for that reason. `souls.ts` is server only; `next.config.ts` traces the soul files into the `/api/chat` deployment.
 
 ## Guard (`guard.ts`)
 There is no router: every section goes in the prompt, and one model answers. `refuseReason` only catches the obvious in code, before any model call; the answer prompt handles off-topic questions and anything subtler.
 - `obviouslyNonsense`: no letters or digits in any script ("???", emoji only).
 - `looksLikeInjection`: the classic "ignore your instructions" and "reveal your prompt" phrasings. Keep it narrow, since it refuses outright and visitors may ask real questions about prompts or instructions.
+
+## Page context (`page.ts`)
+The path comes from the browser, so it's only used to look a page up; what reaches the model is written there or comes from `src/data`. `detail` is the facts about the one thing the page shows, and `section` is the section that already includes them, so `systemPrompt` doesn't send them twice. Papers have no `section` because the interests section only has the overview.
 
 ## Facts (`serialize.ts`)
 Drafts never reach the model, even in dev, so it says it doesn't know instead of repeating a placeholder. First-person accounts are preferred over highlights. `src/data` is static, so the route serializes once per server instance.

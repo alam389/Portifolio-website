@@ -4,6 +4,7 @@ import { refuseReason, type ChatMessage } from "@/lib/assistant/guard";
 import { MAX_MESSAGE } from "@/lib/assistant/limits";
 import { loadHistory, modelCallsSince, recordStream, saveChat, type ChatRecord } from "@/lib/assistant/log";
 import { streamAnswer } from "@/lib/assistant/openrouter";
+import { pageContext } from "@/lib/assistant/page";
 import { refusal, systemPrompt } from "@/lib/assistant/prompt";
 import { RateLimiter } from "@/lib/assistant/rateLimit";
 import { SECTION_IDS, serialize } from "@/lib/assistant/serialize";
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const where = visit(body);
+  const page = pageContext(where.page);
 
   const now = Date.now();
   const [history, lastHour, lastDay] = await Promise.all([
@@ -85,7 +87,7 @@ export async function POST(req: NextRequest) {
     const answer = await streamAnswer({
       key,
       models: ANSWER_MODELS,
-      system: systemPrompt([...SECTION_IDS], sections, relay),
+      system: systemPrompt([...SECTION_IDS], sections, { page, relay }),
       messages,
       signal: req.signal,
       onModel: (model) => (sent.model = model),

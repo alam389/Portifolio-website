@@ -1,10 +1,12 @@
 "use client";
 
 import { MessageCircle } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ASSISTANT_DISMISS_EVENT, ASSISTANT_OPEN_EVENT, ASSISTANT_SUMMON_EVENT } from "@/components/pet/events";
 import { usePetPreference } from "@/components/pet/preferences";
+import { startersFor } from "@/lib/assistant/starters";
 import ChatPanel from "./ChatPanel";
 import PetBubble from "./PetBubble";
 import { useAssistantChat } from "./useAssistantChat";
@@ -12,14 +14,17 @@ import { useAssistantChat } from "./useAssistantChat";
 export default function AssistantChat({
   greeting,
   starters,
+  pageStarters,
   privacyNote,
 }: {
   greeting: string;
   starters: string[];
+  pageStarters: Record<string, string[]>;
   privacyNote: string;
 }) {
   const [open, setOpen] = useState(false);
   const chat = useAssistantChat();
+  const path = usePathname();
   const pet = usePetPreference();
   const input = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -67,7 +72,7 @@ export default function AssistantChat({
     );
   }
 
-  const shared = { chat, starters, privacyNote, inputRef: input, onClose: hide, onNavigate };
+  const shared = { chat, starters: startersFor(path, pageStarters, starters), privacyNote, inputRef: input, onClose: hide, onNavigate };
   return pet.enabled ? (
     <PetBubble {...shared} species={pet.species} />
   ) : (
