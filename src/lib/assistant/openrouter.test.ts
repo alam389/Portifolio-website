@@ -25,6 +25,14 @@ describe("sseToText", () => {
     expect(await run([event.slice(0, 12), event.slice(12)])).toBe("split");
   });
 
+  it("reports the model that answered, once", async () => {
+    const seen: string[] = [];
+    const event = `data: ${JSON.stringify({ model: "b:free", choices: [{ delta: { content: "x" } }] })}\n\n`;
+    const source = new Response(event + event).body!;
+    expect(await new Response(source.pipeThrough(sseToText((m) => seen.push(m)))).text()).toBe("xx");
+    expect(seen).toEqual(["b:free"]);
+  });
+
   it("errors on an in-band error event", async () => {
     await expect(run([delta("a"), `data: {"error":{"message":"boom"}}\n\n`])).rejects.toThrow("boom");
   });

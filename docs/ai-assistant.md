@@ -20,7 +20,7 @@ visitor question
        the prompt turns down off-topic questions and subtler injection attempts
 ```
 
-- **Answer model:** Haiku 5.5 or any OpenRouter text model.
+- **Answer models:** free OpenRouter models tried in order, set with `ASSISTANT_MODEL` (comma-separated).
 - **Removed 2026-12-24: the Jev guard and router.** One call to Jev (`typesafe/jev-1.13`, a decision model on OpenRouter) used to score on-topic, injection and gibberish, and pick which sections to send. Anthony took it out for now as not needed. Cost of that: every answer carries all of `src/data`, and off-topic questions now use a model call. To bring it back, see `src/lib/assistant/route.ts` and `decide()` in `openrouter.ts` at commit `731cbbc`.
 
 ## Security
@@ -65,7 +65,7 @@ Rules for the serializer and prompt:
 
 - [x] Floating widget on every page (chosen 2026-10-13). Entry: with the pet on there's no button; hovering the pet always pops up "ask me anything about Anthony" (a tooltip-style invite, no cooldown); otherwise the pet notices the visitor (cursor lingering near it, a pat, returning to the tab, pausing to read) and stops with a clickable invite; cooldown grows each time one's ignored, none once the chat's been used (`Pet.tsx`, lines in `speech.ts`), and the paw menu has an "Ask about Anthony" row. With the pet off, a corner button. With the pet on, the pet sits down where it is and relays answers in a speech bubble anchored to it (`src/components/assistant/PetBubble.tsx`, placed each frame by `Pet.tsx`; engine `summon`/`dismiss`/`react`); with it off, a plain panel opens (`ChatPanel.tsx`; full-screen on mobile)
 - [x] Rate limiting: in-memory to start (8/min, 60/day per IP); Upstash if abuse shows up
-- [x] Answer model: `deepseek/deepseek-v4.1-flash` via OpenRouter (was Haiku 5.5), overridable with `ASSISTANT_MODEL` (was `TWIN_MODEL`)
+- [x] Answer model: free GLM, falling back to free Nemotron and Gemma when it's overloaded (was `deepseek/deepseek-v4.1-flash`, before that Haiku 5.5), overridable with `ASSISTANT_MODEL` (was `TWIN_MODEL`)
 - [ ] `OPENROUTER_API_KEY` in `.env` (Anthony adds it)
 - [ ] Fill `assistant.ts`: real answers for the five draft questions, plus `voice` and `offLimits`
 - [ ] Pony AI: rename to "Ask Pony" (charter name; "Pony.ai" is an existing company)?

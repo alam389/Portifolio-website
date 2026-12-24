@@ -10,7 +10,13 @@ import { SECTION_IDS, serialize } from "@/lib/assistant/serialize";
 import { isPet, soulOf } from "@/lib/assistant/souls";
 import { UTM_TOKEN } from "@/lib/assistant/visit";
 
-const ANSWER_MODEL = process.env.ASSISTANT_MODEL ?? "deepseek/deepseek-v4.1-flash";
+const ANSWER_MODELS = (
+  process.env.ASSISTANT_MODEL ??
+  "~deepseek/deepseek-flash-latest"
+)
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
 
 const HOURLY_CAP = 120;
 const DAILY_CAP = 500;
@@ -74,14 +80,15 @@ export async function POST(req: NextRequest) {
     return text(prefix + reply);
   }
 
-  const sent = { sections: [...SECTION_IDS], model: ANSWER_MODEL };
+  const sent = { sections: [...SECTION_IDS], model: ANSWER_MODELS[0] };
   try {
     const answer = await streamAnswer({
       key,
-      model: ANSWER_MODEL,
+      models: ANSWER_MODELS,
       system: systemPrompt([...SECTION_IDS], sections, relay),
       messages,
       signal: req.signal,
+      onModel: (model) => (sent.model = model),
     });
     const relayed = relay
       ? answer.pipeThrough(splitAside())

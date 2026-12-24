@@ -24,7 +24,13 @@ Drafts never reach the model, even in dev, so it says it doesn't know instead of
 ## Limits
 - `rateLimit.ts` is in memory, per server instance: a speed bump on serverless, not a hard cap. Move to Upstash if abuse shows up in the bill. Denied hits aren't recorded.
 - `HOURLY_CAP` and `DAILY_CAP` are counted in the database, so all instances share them. If they can't be counted, chat isn't blocked. The real backstop is the credit limit on the OpenRouter key.
-- Env: `OPENROUTER_API_KEY` is required; `ASSISTANT_MODEL` overrides the model. `reasoning` is low and excluded: a chat reply doesn't need it.
+- Env: `OPENROUTER_API_KEY` is required; `ASSISTANT_MODEL` overrides the models, comma-separated and in order. `reasoning` is low and excluded: a chat reply doesn't need it.
+
+## Models and fallback
+- The route sends OpenRouter a `models` list. If one is rate-limited or down, OpenRouter tries the next. Free models share an upstream pool that is often overloaded ("temporarily rate-limited upstream"), so one alone isn't reliable.
+- Tested 2026-12-24 with the real prompt: `nemotron-3.5-super-vl:free` answered well but took 14 to 17s to start. GLM and Gemma were rate-limited, `nemotron-3-ultra` returned 404, and `nemotron-3.5-lightning` timed out. A model being listed as free doesn't mean it works.
+- **Keep every entry `:free` unless you mean to pay:** falling back to a paid model is billed at its price.
+- `onModel` reports which model answered, and that's what `twin_chats.model` stores.
 
 ## Saving (`log.ts`, `visit.ts`)
 - `twin_chats` is the log, the assistant's memory and the spend meter. The browser sends only the new question; history is read back from the table, so a visitor can't forge past replies.
