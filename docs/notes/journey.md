@@ -22,33 +22,28 @@ Plain maths: no React, DOM or three.js. Angles in degrees unless noted.
 
 ## Region patches
 - A patch starts loading when the camera's target is within `PATCH_LOAD_DEG` of its region and fades in as the camera settles into a close-up inside it.
-- **Only patches whose particles are on the GPU (`ready`) may fade in and hide the global layer**, so a region never goes sparse while loading. If a patch fails, the global layer keeps covering it.
-- `hole` is the patch fading in most; the global layer hides under it.
+- **Only patches that have loaded (`ready`) may fade in and hide the global mesh**, so a region never goes missing while loading. If a patch fails, the global mesh keeps covering it.
+- `hole` is the patch fading in most; the global mesh hides under it.
 
 ## Globe (`JourneyGlobe.tsx`)
-- Elevation is exaggerated so it reads at globe scale, and eased down in close-ups so regions don't look stretched. Pins and arcs sit on the terrain at its widest exaggeration, so in close-ups they float a hair above it.
-- `COAST_STEP` holds land above the ocean (radius units), `FUZZ` is the random height spread that gives it volume, `SLOPE_BOOST` steepens slopes for lighting only.
-- The light is in view space from the upper left, so the lit side always faces the reader.
-- `TIERS` sets particle spacing: "high" is about 1.5M global particles plus about 300k per patch, "low" roughly a third. `DENSITY_STEPS` are the fractions drawn when frames drop.
-- `PerformanceGovernor` thins a step at a time below about 38 fps on average. It ignores warm-up, and frames over 0.25s (a hidden tab, a texture upload).
-- `View` is a plain object, not React state, because `useFrame` writes it many times a second. Same reason for `setUniform`.
+- Matte clay: the land is modelled in Blender (see below), the ocean is a plain sphere of radius 1, and both use Lambert materials with tone mapping off (`flat`).
+- `PALETTE` has a light and a dark set, so the heading stays readable on the light theme.
+- The key light follows the camera, from the upper left, so the lit side always faces the reader.
+- `LAND_HEIGHT` and `EXAGGERATION` place pins and arcs on the land. **They must match the heights in `scripts/build-clay-globe.py`.**
+- The global mesh and a patch cross-fade by screen-space dithering. The global mesh drops out a degree further in than the patch starts, so the edge band overlaps instead of leaving holes.
+- `View` is a plain object, not React state, because `useFrame` writes it many times a second.
 - Close-up tilt: the camera is offset south of the stop along the surface tangent and looks at the stop.
-- Elevation textures skip mipmaps because the vertex shader only reads the top level.
-- `uSize` is about the particle spacing: dense, with small gaps that read as grain.
-- Without a manifest there are no patches and pins sit at sea level. Without terrain the globe is a dark sphere; pins and arcs still work.
+- Meshes are meshopt-compressed, not Draco: three's Draco worker crashed in this build.
+- Without a manifest there are no patches and pins sit at sea level. Without the meshes the globe is a bare sphere; pins and arcs still work.
 - Arcs: one dashed great-circle arc per hop, lifted by its length, drawn as the camera travels and erased scrolling back. Hops within the same place get none.
 - Reduced motion freezes the active pin's ring mid-expansion.
 
-### Shaders
-- One terrain shader serves the global layer and the patches. Each particle is a lng/lat; the vertex shader reads relief (brightness, with baked hillshade and river gaps) and elevation from textures covering `uBounds`, lifts it off the sphere and lights it.
-- Uniforms: `uBounds` west, south, east, north in degrees; `uSize` world-space diameter; `uSizeMul` grows particles when density is thinned; `uScale` pixels per world unit at distance 1; `uFade` share of a patch's particles shown; `uHole` bounds of the patch fading in (global layer only); `uTexel` one elevation texel in uv.
-- The edge weight is 0 on the edge of the bounds and 1 from two degrees inside, so patches and the global layer cross-fade with no hard seam.
-- Normals come from the elevation gradient, so slopes catch the light at the current exaggeration.
-- Haze grows with distance (relative to how far the camera is from its target) and toward the limb, so far terrain recedes.
-- Pins: `vState` is 0 future, 1 visited, 2 active. A dark outline keeps the white core readable over light land; the active one has a stronger glow and an expanding ring.
+## Clay meshes (`scripts/build-clay-globe.py`)
+- Runs in Blender without its window and writes `public/globe/clay/`: `world.glb` and one patch per region in the manifest.
+- Its inputs are the relief and elevation images in `public/globe/`; the site itself only fetches the manifest and the meshes.
+- **`generate-globe-data.mjs` empties `public/globe/`, so run the Blender script after it.**
+- Coasts are a blurred land mask: water vertices sit below the ocean sphere, which gives a smooth shoreline, and land rises in a rounded shoulder. Vertex colors carry a baked cavity shade.
+- Patch edges blend into the global mesh's heights over `BLEND_DEG`, so there is no step at the seam.
 
 ## Terrain data (`src/lib/globe.ts`)
-- Longitude 0 faces +z. `ELEVATION_MAX_M` is the metres encoded as 255.
-- `LAND_CUTOFF` relies on `scripts/generate-globe-data.mjs`, which writes water as black and keeps all land at or above 0.3.
-- `scatterLand` gives each land pixel particles in proportion to its true area, jittered up to a third of a pixel past its edges for fuzzy coasts. **The result is shuffled, so any prefix is an even thinning of the whole**; the performance steps depend on that. It works in row chunks and yields between them to keep scrolling smooth.
-- `rand` holds two independent randoms per particle: shading/size, and fade order.
+- Longitude 0 faces +z.

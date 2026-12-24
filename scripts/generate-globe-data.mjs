@@ -22,6 +22,9 @@
 // LAND_FLOOR; the client treats anything brighter than LAND_CUTOFF in
 // src/lib/globe.ts as land, so the two must stay in step.
 //
+// This empties public/globe/, so afterwards rebuild the meshes with
+// scripts/build-clay-globe.py (see its header).
+//
 // Run after changing src/data/journey.ts:
 //   node scripts/generate-globe-data.mjs <GRAY_HR_SR_OB_DR.tif> <gebco_08_rev_elev_21600x10800.png>
 

@@ -3,53 +3,58 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AdditiveBlending,
-  BackSide,
   BufferGeometry,
   Float32BufferAttribute,
   Line,
   LineDashedMaterial,
-  LinearFilter,
+  Mesh,
+  RepeatWrapping,
   ShaderMaterial,
-  Texture,
   TextureLoader,
   Vector3,
-  Vector4,
   type PerspectiveCamera,
+  type Texture,
 } from "three";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { JourneyStop } from "@/data";
 import { FlightPath, WIDE, regionPatches } from "@/lib/flightPath";
 import {
   EARTH_RADIUS_M,
-  ELEVATION_MAX_M,
-  WORLD,
-  loadPixels,
-  scatterLand,
   slerp,
   toVec3,
-  type Bounds,
   type GlobeManifest,
-  type Particles,
   type Region,
 } from "@/lib/globe";
+import { Clay, ClayLight } from "./globeClay";
+import { useTheme } from "./useTheme";
 
 const FOV = 40;
 const ARC_SEGMENTS = 96;
 
-const EXAGGERATION_WIDE = 25;
-const EXAGGERATION_CLOSE = 15;
-const COAST_STEP = 0.002;
-const FUZZ = 0.0012;
-const SLOPE_BOOST = 2;
-
-const LIGHT = new Vector3(-0.55, 0.6, 0.6).normalize();
-
-const TIERS = {
-  high: { globalKm: 10, patchKm: 2 },
-  low: { globalKm: 18, patchKm: 3.2 },
+const LAND_HEIGHT = 0.0011;
+const EXAGGERATION = 6;
+const PALETTE = {
+  dark: {
+    land: "#a5a29e",
+    sea: "#383736",
+    page: "#0a0a0a",
+    arc: "#ffffff",
+    key: 1.05,
+    fill: 0.38,
+    haze: 0.6,
+  },
+  light: {
+    land: "#f6f4f0",
+    sea: "#c9c6c1",
+    page: "#fafafa",
+    arc: "#262626",
+    key: 0.78,
+    fill: 0.42,
+    haze: 0.6,
+  },
 } as const;
-type Tier = keyof typeof TIERS;
-const DENSITY_STEPS = [1, 0.6, 0.35];
+const ANISOTROPY = 8;
 
 type Props = {
   stops: JourneyStop[];
@@ -65,39 +70,50 @@ class View {
   lat = 0;
   lng = 0;
   closeness = 0;
-  exaggeration = EXAGGERATION_WIDE / EARTH_RADIUS_M;
-  altitude = WIDE - 1;
-  density = 1;
-  hole = new Vector4();
+  hole: Region | null = null;
   holeFade = 0;
 
-  look(lat: number, lng: number, closeness: number, altitude: number) {
+  look(lat: number, lng: number, closeness: number) {
     this.lat = lat;
     this.lng = lng;
     this.closeness = closeness;
-    this.altitude = altitude;
-    this.exaggeration =
-      (EXAGGERATION_WIDE + (EXAGGERATION_CLOSE - EXAGGERATION_WIDE) * closeness) /
-      EARTH_RADIUS_M;
   }
 
-  hideUnder(west: number, south: number, east: number, north: number, fade: number) {
-    this.hole.set(west, south, east, north);
+  hideUnder(region: Region, fade: number) {
+    this.hole = region;
     this.holeFade = fade;
   }
 
   showAll() {
+    this.hole = null;
     this.holeFade = 0;
   }
+}
 
-  setDensity(density: number) {
-    this.density = density;
+class Patches {
+  readonly ready = new Set<string>();
+  readonly fades = new Map<string, number>();
+  private readonly maps = new Map<string, Texture>();
+
+  add(id: string, map: Texture) {
+    this.maps.set(id, map);
+    this.ready.add(id);
+  }
+
+  remove(id: string) {
+    this.ready.delete(id);
+    this.maps.delete(id);
+  }
+
+  map(id: string | undefined) {
+    return (id && this.maps.get(id)) || null;
   }
 }
 
 export default function JourneyGlobe(props: Props) {
   return (
     <Canvas
+      flat
       camera={{ fov: FOV, near: 0.005, far: 20, position: [0, 0, WIDE] }}
       dpr={[1, 1.75]}
       gl={{ antialias: true, alpha: true }}
@@ -109,14 +125,13 @@ export default function JourneyGlobe(props: Props) {
 
 function Scene({ stops, getProgress, reducedMotion }: Props) {
   const [manifest, setManifest] = useState<GlobeManifest | null>(null);
-  const [tier] = useState<Tier>(() =>
-    window.matchMedia("(min-width: 768px)").matches &&
-    (navigator.hardwareConcurrency ?? 4) >= 8
-      ? "high"
-      : "low",
-  );
   const view = useMemo(() => new View(), []);
+  const patches = useMemo(() => new Patches(), []);
+  const light = useMemo(() => new ClayLight(), []);
+  const theme = useTheme();
   const path = useMemo(() => new FlightPath(stops), [stops]);
+
+  useEffect(() => light.theme(PALETTE[theme]), [light, theme]);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,21 +154,25 @@ function Scene({ stops, getProgress, reducedMotion }: Props) {
       stops.map(
         (s) =>
           1 +
-          COAST_STEP +
-          FUZZ / 2 +
-          ((manifest?.stopElevation[s.id] ?? 0) * EXAGGERATION_WIDE) / EARTH_RADIUS_M,
+          LAND_HEIGHT +
+          0.0005 +
+          ((manifest?.stopElevation[s.id] ?? 0) * EXAGGERATION) / EARTH_RADIUS_M,
       ),
     [stops, manifest],
   );
 
   return (
     <>
-      <CameraRig path={path} getProgress={getProgress} view={view} />
-      <PerformanceGovernor view={view} />
-      <Ocean />
-      <Atmosphere />
-      <GlobalTerrain tier={tier} view={view} />
-      {manifest && <RegionPatches regions={manifest.regions} tier={tier} view={view} />}
+      <CameraRig path={path} getProgress={getProgress} view={view} light={light} />
+      <World view={view} light={light} patches={patches} />
+      {manifest && (
+        <RegionPatches
+          regions={manifest.regions}
+          view={view}
+          light={light}
+          patches={patches}
+        />
+      )}
       <Arcs dirs={dirs} surface={surface} path={path} getProgress={getProgress} />
       <Pins
         dirs={dirs}
@@ -170,10 +189,12 @@ function CameraRig({
   path,
   getProgress,
   view,
+  light,
 }: {
   path: FlightPath;
   getProgress: () => number;
   view: View;
+  light: ClayLight;
 }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const tmp = useMemo(
@@ -193,352 +214,116 @@ function CameraRig({
       .addScaledVector(tmp.south, alt * Math.sin(tilt));
     camera.lookAt(tmp.dir);
 
-    view.look(lat, lng, closeness, alt);
+    view.look(lat, lng, closeness);
+    light.follow(camera.position, closeness);
   });
 
   return null;
 }
 
-function PerformanceGovernor({ view }: { view: View }) {
-  const state = useRef({ frames: 0, total: 0, step: 0 });
+type Shape = { geometry: BufferGeometry; map: Texture };
 
-  useFrame((_, delta) => {
-    const s = state.current;
-    if (s.step >= DENSITY_STEPS.length - 1) return;
-    if (delta > 0.25) return;
-    s.frames++;
-    if (s.frames <= 90) return;
-    s.total += delta;
-    if (s.frames < 90 + 120) return;
-    if (s.total / 120 > 1 / 38) {
-      s.step++;
-      view.setDensity(DENSITY_STEPS[s.step]);
-    }
-    s.frames = 90;
-    s.total = 0;
-  });
-
-  return null;
-}
-
-function Ocean() {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        uniforms: { uLight: { value: LIGHT } },
-        vertexShader: /* glsl */ `
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vNormal = normalize(normalMatrix * normal);
-            vView = normalize(-mv.xyz);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uLight;
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            vec3 n = normalize(vNormal);
-            float diffuse = max(dot(n, uLight), 0.0);
-            vec3 color = vec3(0.025 + 0.035 * diffuse);
-            float fresnel = pow(1.0 - max(dot(n, normalize(vView)), 0.0), 2.5);
-            color = mix(color, vec3(0.55), fresnel * 0.45);
-            gl_FragColor = vec4(color, 1.0);
-          }
-        `,
-      }),
-    [],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-
-  return (
-    <mesh material={material}>
-      <sphereGeometry args={[1, 128, 96]} />
-    </mesh>
-  );
-}
-
-function Atmosphere() {
-  const material = useMemo(
-    () =>
-      new ShaderMaterial({
-        vertexShader: /* glsl */ `
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vNormal = normalize(normalMatrix * normal);
-            vView = normalize(-mv.xyz);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            float rim = pow(1.0 - abs(dot(vNormal, vView)), 2.0);
-            gl_FragColor = vec4(vec3(1.0), rim * 0.16);
-          }
-        `,
-        side: BackSide,
-        transparent: true,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-    [],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-
-  return (
-    <mesh material={material}>
-      <sphereGeometry args={[1.045, 64, 48]} />
-    </mesh>
-  );
-}
-
-const terrainVertex = /* glsl */ `
-  attribute vec2 aLngLat;
-  attribute vec2 aRand;
-  uniform sampler2D uRelief;
-  uniform sampler2D uElevation;
-  uniform vec4 uBounds;
-  uniform float uExaggeration;
-  uniform float uSize;
-  uniform float uSizeMul;
-  uniform float uScale;
-  uniform float uMaxPx;
-  uniform float uFade;
-  uniform vec4 uHole;
-  uniform float uHoleFade;
-  uniform vec3 uLight;
-  uniform vec2 uTexel;
-  uniform float uAltitude;
-  varying float vShade;
-
-  const float DEG = 0.017453292519943295;
-
-  float edgeWeight(vec4 b, vec2 p) {
-    float d = min(min(p.x - b.x, b.z - p.x), min(p.y - b.y, b.w - p.y));
-    return smoothstep(0.0, 2.0, d);
-  }
-
-  void main() {
-  #ifdef PATCH
-    bool hidden = aRand.y >= uFade * edgeWeight(uBounds, aLngLat);
-  #else
-    bool hidden = aRand.y < uHoleFade * edgeWeight(uHole, aLngLat);
-  #endif
-    if (hidden) {
-      gl_PointSize = 0.0;
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      return;
-    }
-
-    vec2 uv = (aLngLat - uBounds.xy) / (uBounds.zw - uBounds.xy);
-    float relief = texture2D(uRelief, uv).r;
-    float elevation = texture2D(uElevation, uv).r * ${ELEVATION_MAX_M.toFixed(1)};
-
-    float lat = aLngLat.y * DEG;
-    float lng = aLngLat.x * DEG;
-    vec3 dir = vec3(cos(lat) * sin(lng), sin(lat), cos(lat) * cos(lng));
-    float r = 1.0 + ${COAST_STEP} + elevation * uExaggeration + (aRand.x - 0.5) * ${FUZZ};
-    vec4 mv = modelViewMatrix * vec4(dir * r, 1.0);
-
-    float eE = texture2D(uElevation, uv + vec2(uTexel.x, 0.0)).r;
-    float eW = texture2D(uElevation, uv - vec2(uTexel.x, 0.0)).r;
-    float eN = texture2D(uElevation, uv + vec2(0.0, uTexel.y)).r;
-    float eS = texture2D(uElevation, uv - vec2(0.0, uTexel.y)).r;
-    vec2 spanRad = uTexel * (uBounds.zw - uBounds.xy) * DEG * 2.0;
-    float slopeScale = ${ELEVATION_MAX_M.toFixed(1)} * uExaggeration * ${SLOPE_BOOST.toFixed(1)};
-    float gx = (eE - eW) * slopeScale / max(spanRad.x * cos(lat), 1e-5);
-    float gy = (eN - eS) * slopeScale / spanRad.y;
-    vec3 east = vec3(cos(lng), 0.0, -sin(lng));
-    vec3 north = vec3(-sin(lat) * sin(lng), cos(lat), -sin(lat) * cos(lng));
-    vec3 n = normalize(normalMatrix * normalize(dir - east * gx - north * gy));
-    vec3 sphereN = normalize(normalMatrix * dir);
-
-    float facing = dot(sphereN, normalize(-mv.xyz));
-    float diffuse = max(dot(n, uLight), 0.0);
-    float shade = relief * (0.34 + 0.6 * diffuse) * (0.92 + 0.16 * aRand.x);
-    float dist = -mv.z;
-    float haze = smoothstep(uAltitude * 1.1, uAltitude * 4.0, dist) * 0.55;
-    float fresnel = pow(1.0 - max(facing, 0.0), 2.5) * 0.45;
-    vShade = mix(shade, 0.42, max(haze, fresnel));
-
-    float px = uSize * uSizeMul * uScale / -mv.z * (0.75 + 0.5 * aRand.x);
-    gl_PointSize = clamp(px, 1.0, uMaxPx);
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const terrainFragment = /* glsl */ `
-  varying float vShade;
-  void main() {
-    vec2 c = gl_PointCoord - 0.5;
-    if (dot(c, c) > 0.25) discard;
-    gl_FragColor = vec4(vec3(vShade), 1.0);
-  }
-`;
-
-type TerrainData = {
-  particles: Particles;
-  relief: Texture;
-  elevation: Texture;
-  bounds: Bounds;
-  spacingKm: number;
-};
-
-async function loadTerrain(
-  reliefUrl: string,
-  elevationUrl: string,
-  bounds: Bounds,
-  spacingKm: number,
-): Promise<TerrainData> {
-  const prepare = (t: Texture) => {
-    t.generateMipmaps = false;
-    t.minFilter = LinearFilter;
-    t.needsUpdate = true;
-    return t;
-  };
-  const [pixels, elevation] = await Promise.all([
-    loadPixels(reliefUrl),
-    new TextureLoader().loadAsync(elevationUrl),
+async function loadShape(id: string): Promise<Shape> {
+  const [{ scene }, map] = await Promise.all([
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/globe/clay/${id}.glb`),
+    new TextureLoader().loadAsync(`/globe/clay/${id}-surface.webp`),
   ]);
-  const particles = await scatterLand(pixels, bounds, spacingKm);
-  return {
-    particles,
-    relief: prepare(new Texture(pixels.image)),
-    elevation: prepare(elevation),
-    bounds,
-    spacingKm,
-  };
+  const mesh = scene.getObjectByProperty("isMesh", true) as Mesh | undefined;
+  if (!mesh) throw new Error(`No mesh in ${id}.glb`);
+  mesh.updateWorldMatrix(true, false);
+  map.anisotropy = ANISOTROPY;
+  if (id === "world") map.wrapS = RepeatWrapping;
+  return { geometry: mesh.geometry.applyMatrix4(mesh.matrixWorld), map };
 }
 
-function useTerrainLayer(data: TerrainData | null, patch: boolean) {
-  const dpr = useThree((s) => s.viewport.dpr);
-  const height = useThree((s) => s.size.height);
-
-  const layer = useMemo(() => {
-    if (!data) return null;
-    const { particles, relief, elevation, bounds, spacingKm } = data;
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("aLngLat", new Float32BufferAttribute(particles.lngLat, 2));
-    geometry.setAttribute("aRand", new Float32BufferAttribute(particles.rand, 2));
-    geometry.setDrawRange(0, particles.count);
-    const material = new ShaderMaterial({
-      uniforms: {
-        uRelief: { value: relief },
-        uElevation: { value: elevation },
-        uBounds: {
-          value: new Vector4(bounds.west, bounds.south, bounds.east, bounds.north),
-        },
-        uExaggeration: { value: 0 },
-        uSize: { value: (spacingKm / (EARTH_RADIUS_M / 1000)) * 1.05 },
-        uSizeMul: { value: 1 },
-        uScale: { value: 1 },
-        uMaxPx: { value: 8 },
-        uFade: { value: patch ? 0 : 1 },
-        uHole: { value: new Vector4() },
-        uHoleFade: { value: 0 },
-        uLight: { value: LIGHT },
-        uTexel: {
-          value: [
-            1 / (elevation.image as HTMLImageElement).width,
-            1 / (elevation.image as HTMLImageElement).height,
-          ],
-        },
-        uAltitude: { value: 1 },
-      },
-      defines: patch ? { PATCH: "" } : {},
-      vertexShader: terrainVertex,
-      fragmentShader: terrainFragment,
-    });
-    return { geometry, material, count: particles.count };
-  }, [data, patch]);
-
-  useEffect(() => {
-    if (!layer) return;
-    setUniform(layer.material, "uScale", (height * dpr) / (2 * Math.tan((FOV * Math.PI) / 360)));
-    setUniform(layer.material, "uMaxPx", (patch ? 10 : 6) * dpr);
-  }, [layer, height, dpr, patch]);
-
-  useEffect(
-    () => () => {
-      layer?.geometry.dispose();
-      layer?.material.dispose();
-    },
-    [layer],
-  );
-  useEffect(
-    () => () => {
-      data?.relief.dispose();
-      data?.elevation.dispose();
-    },
-    [data],
-  );
-
-  return layer;
-}
-
-function GlobalTerrain({ tier, view }: { tier: Tier; view: View }) {
-  const [data, setData] = useState<TerrainData | null>(null);
+function useShape(id: string) {
+  const gl = useThree((s) => s.gl);
+  const [shape, setShape] = useState<Shape | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    loadTerrain("/globe/relief.webp", "/globe/elevation.webp", WORLD, TIERS[tier].globalKm)
-      .then((d) => !cancelled && setData(d))
+    loadShape(id)
+      .then((loaded) => {
+        if (cancelled) return;
+        gl.initTexture(loaded.map);
+        setShape(loaded);
+      })
       .catch(() => {
       });
     return () => {
       cancelled = true;
     };
-  }, [tier]);
+  }, [gl, id]);
 
-  const layer = useTerrainLayer(data, false);
+  useEffect(
+    () => () => {
+      shape?.geometry.dispose();
+      shape?.map.dispose();
+    },
+    [shape],
+  );
+
+  return shape;
+}
+
+function useClay(clay: Clay, color: string, map: Texture | null) {
+  useEffect(() => clay.tint(color), [clay, color]);
+  useEffect(() => clay.surface(map), [clay, map]);
+  useEffect(() => () => clay.material.dispose(), [clay]);
+}
+
+function World({
+  view,
+  light,
+  patches,
+}: {
+  view: View;
+  light: ClayLight;
+  patches: Patches;
+}) {
+  const shape = useShape("world");
+  const theme = useTheme();
+  const land = useMemo(() => new Clay("WORLD", light), [light]);
+  const ocean = useMemo(() => new Clay("OCEAN", light), [light]);
+  useClay(land, PALETTE[theme].land, shape?.map ?? null);
+  useClay(ocean, PALETTE[theme].sea, shape?.map ?? null);
 
   useFrame(() => {
-    if (!layer) return;
-    const { material } = layer;
-    setUniform(material, "uExaggeration", view.exaggeration);
-    setUniform(material, "uAltitude", view.altitude);
-    material.uniforms.uHole.value.copy(view.hole);
-    setUniform(material, "uHoleFade", view.holeFade);
-    setUniform(material, "uSizeMul", 1 / Math.sqrt(view.density));
-    layer.geometry.setDrawRange(0, Math.floor(layer.count * view.density));
+    land.fade(view.hole, view.holeFade);
+    ocean.fade(view.hole, view.holeFade, patches.map(view.hole?.id));
   });
 
-  if (!layer) return null;
-  return <points geometry={layer.geometry} material={layer.material} frustumCulled={false} />;
+  return (
+    <>
+      <mesh material={ocean.material}>
+        <icosahedronGeometry args={[1, 64]} />
+      </mesh>
+      {shape && <mesh geometry={shape.geometry} material={land.material} />}
+    </>
+  );
 }
 
 function RegionPatches({
   regions,
-  tier,
   view,
+  light,
+  patches,
 }: {
   regions: Region[];
-  tier: Tier;
   view: View;
+  light: ClayLight;
+  patches: Patches;
 }) {
   const [wanted, setWanted] = useState<string[]>([]);
-  const [fades] = useState(() => new Map<string, number>());
-  const [ready] = useState(() => new Set<string>());
 
   useFrame(() => {
-    const patches = regionPatches(regions, ready, view);
-    for (const id of patches.near) {
+    const { near, fades, hole } = regionPatches(regions, patches.ready, view);
+    for (const id of near) {
       if (!wanted.includes(id)) setWanted((w) => (w.includes(id) ? w : [...w, id]));
     }
-    for (const [id, fade] of patches.fades) fades.set(id, fade);
-    if (patches.hole) {
-      const { west, south, east, north } = patches.hole.region;
-      view.hideUnder(west, south, east, north, patches.hole.fade);
-    } else {
-      view.showAll();
-    }
+    for (const [id, fade] of fades) patches.fades.set(id, fade);
+    if (hole) view.hideUnder(hole.region, hole.fade);
+    else view.showAll();
   });
 
   return (
@@ -546,14 +331,7 @@ function RegionPatches({
       {regions
         .filter((r) => wanted.includes(r.id))
         .map((r) => (
-          <RegionPatch
-            key={r.id}
-            region={r}
-            tier={tier}
-            view={view}
-            fades={fades}
-            ready={ready}
-          />
+          <RegionPatch key={r.id} region={r} light={light} patches={patches} />
         ))}
     </>
   );
@@ -561,58 +339,33 @@ function RegionPatches({
 
 function RegionPatch({
   region,
-  tier,
-  view,
-  fades,
-  ready,
+  light,
+  patches,
 }: {
   region: Region;
-  tier: Tier;
-  view: View;
-  fades: Map<string, number>;
-  ready: Set<string>;
+  light: ClayLight;
+  patches: Patches;
 }) {
-  const [data, setData] = useState<TerrainData | null>(null);
+  const shape = useShape(region.id);
+  const theme = useTheme();
+  const clay = useMemo(() => new Clay("PATCH", light, region), [light, region]);
+  const mesh = useRef<Mesh>(null);
+  useClay(clay, PALETTE[theme].land, shape?.map ?? null);
 
   useEffect(() => {
-    let cancelled = false;
-    loadTerrain(
-      `/globe/regions/${region.id}-relief.webp`,
-      `/globe/regions/${region.id}-elevation.webp`,
-      region,
-      TIERS[tier].patchKm,
-    )
-      .then((d) => !cancelled && setData(d))
-      .catch(() => {
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [region, tier]);
-
-  const layer = useTerrainLayer(data, true);
-
-  useEffect(() => {
-    if (!layer) return;
-    ready.add(region.id);
-    return () => {
-      ready.delete(region.id);
-    };
-  }, [layer, ready, region.id]);
+    if (!shape) return;
+    patches.add(region.id, shape.map);
+    return () => patches.remove(region.id);
+  }, [shape, patches, region.id]);
 
   useFrame(() => {
-    if (!layer) return;
-    const fade = fades.get(region.id) ?? 0;
-    const { material } = layer;
-    setUniform(material, "uFade", fade);
-    setUniform(material, "uExaggeration", view.exaggeration);
-    setUniform(material, "uAltitude", view.altitude);
-    setUniform(material, "uSizeMul", 1 / Math.sqrt(view.density));
-    layer.geometry.setDrawRange(0, fade > 0 ? Math.floor(layer.count * view.density) : 0);
+    const fade = patches.fades.get(region.id) ?? 0;
+    clay.fade(region, fade);
+    mesh.current?.layers.set(fade > 0 ? 0 : 1);
   });
 
-  if (!layer) return null;
-  return <points geometry={layer.geometry} material={layer.material} frustumCulled={false} />;
+  if (!shape) return null;
+  return <mesh ref={mesh} geometry={shape.geometry} material={clay.material} />;
 }
 
 function Arcs({
@@ -626,9 +379,10 @@ function Arcs({
   path: FlightPath;
   getProgress: () => number;
 }) {
+  const color = PALETTE[useTheme()].arc;
   const arcs = useMemo(() => {
     const material = new LineDashedMaterial({
-      color: "#ffffff",
+      color,
       dashSize: 0.008,
       gapSize: 0.006,
       transparent: true,
@@ -654,7 +408,7 @@ function Arcs({
       line.computeLineDistances();
       return { index: i, line };
     });
-  }, [dirs, surface]);
+  }, [dirs, surface, color]);
 
   useEffect(
     () => () => {
