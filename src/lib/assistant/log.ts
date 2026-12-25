@@ -1,4 +1,4 @@
-import type { ChatMessage } from "./route";
+import type { ChatMessage } from "./guard";
 
 const HISTORY_TURNS = 6;
 const MAX_PAST_ANSWER = 4000;
@@ -11,7 +11,6 @@ export interface ChatRecord {
   utm_source: string | null;
   pet: string | null;
   question: string;
-  aside?: string | null;
   answer: string | null;
   outcome: "answered" | "refused" | "stopped" | "failed";
   refused_reason?: string | null;

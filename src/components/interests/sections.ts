@@ -118,6 +118,7 @@ export const interestSections: InterestSection[] = [
         key: a.id,
         title: a.title,
         meta: a.description,
+        href: a.href,
         thumb: a.photo,
         draft: a.draft,
       })),

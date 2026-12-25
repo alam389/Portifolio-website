@@ -100,9 +100,9 @@ export default function Journey() {
       <JourneySteps stops={journey} active={active} onSelect={goTo} />
 
       <div ref={containerRef} className="relative z-10">
-        <section className="flex h-svh flex-col justify-center">
+        <section className="flex h-svh flex-col justify-center [text-shadow:0_0_4px_var(--background),0_0_12px_var(--background)]">
           <h1 className="text-3xl font-semibold tracking-tight">Journey</h1>
-          <p className="mt-2 max-w-sm text-foreground/60">
+          <p className="mt-2 max-w-sm text-foreground/80">
             Where I&apos;ve been and what I was doing there. Scroll to follow
             the path.
           </p>

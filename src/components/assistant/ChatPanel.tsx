@@ -2,13 +2,13 @@
 
 import { X } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
-import { Composer, Linkified, Starters, Thinking, iconButton } from "./parts";
+import { Composer, Linkified, Suggestions, Thinking, iconButton } from "./parts";
 import type { AssistantChatState } from "./useAssistantChat";
 
 export default function ChatPanel({
   chat,
   greeting,
-  starters,
+  suggestions,
   privacyNote,
   inputRef,
   onClose,
@@ -16,7 +16,7 @@ export default function ChatPanel({
 }: {
   chat: AssistantChatState;
   greeting: string;
-  starters: string[];
+  suggestions: string[];
   privacyNote: string;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onClose: () => void;
@@ -27,7 +27,7 @@ export default function ChatPanel({
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [messages]);
+  }, [messages, suggestions.length]);
 
   return (
     <section
@@ -78,15 +78,13 @@ export default function ChatPanel({
             ),
           )}
         </ol>
-        {messages.length === 0 && (
-          <Starters
-            starters={starters}
-            onPick={(s) => {
-              inputRef.current?.focus();
-              void send(s);
-            }}
-          />
-        )}
+        <Suggestions
+          suggestions={suggestions}
+          onPick={(s) => {
+            inputRef.current?.focus();
+            void send(s);
+          }}
+        />
       </div>
 
       <Composer

@@ -1,25 +1,23 @@
 import { NextResponse, after, type NextRequest } from "next/server";
-import { ASIDE_SEP, parseRelayed, splitAside } from "@/lib/assistant/aside";
+import { parseFollowUps, splitFollowUps } from "@/lib/assistant/followUps";
+import { refuseReason, type ChatMessage } from "@/lib/assistant/guard";
 import { MAX_MESSAGE } from "@/lib/assistant/limits";
 import { loadHistory, modelCallsSince, recordStream, saveChat, type ChatRecord } from "@/lib/assistant/log";
-import { decide, streamAnswer } from "@/lib/assistant/openrouter";
-import { refusal, systemPrompt } from "@/lib/assistant/prompt";
+import { streamAnswer } from "@/lib/assistant/openrouter";
+import { pageContext } from "@/lib/assistant/page";
+import { refusal, systemPrompt, turnNote } from "@/lib/assistant/prompt";
 import { RateLimiter } from "@/lib/assistant/rateLimit";
-import {
-  decisionRequest,
-  everything,
-  looksLikeInjection,
-  obviouslyNonsense,
-  readDecision,
-  type ChatMessage,
-  type Route,
-} from "@/lib/assistant/route";
-import { serialize } from "@/lib/assistant/serialize";
+import { SECTION_IDS, serialize } from "@/lib/assistant/serialize";
 import { isPet, soulOf } from "@/lib/assistant/souls";
 import { UTM_TOKEN } from "@/lib/assistant/visit";
 
-const ANSWER_MODEL = process.env.ASSISTANT_MODEL ?? "deepseek/deepseek-v4.1-flash";
-const ROUTER_MODEL = process.env.ASSISTANT_ROUTER_MODEL ?? "typesafe/jev-1.13";
+const ANSWER_MODELS = (
+  process.env.ASSISTANT_MODEL ??
+  "~deepseek/deepseek-flash-latest"
+)
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
 
 const HOURLY_CAP = 120;
 const DAILY_CAP = 500;
@@ -50,6 +48,7 @@ export async function POST(req: NextRequest) {
     );
   }
   const where = visit(body);
+  const page = pageContext(where.page);
 
   const now = Date.now();
   const [history, lastHour, lastDay] = await Promise.all([
@@ -66,58 +65,41 @@ export async function POST(req: NextRequest) {
   }
   const messages: ChatMessage[] = [...history, { role: "user", content: question }];
 
-  let route: Route;
-  if (obviouslyNonsense(question)) {
-    route = { kind: "refuse", reason: "nonsense" };
-  } else {
-    try {
-      route = readDecision(await decide(decisionRequest(messages, ROUTER_MODEL), key));
-    } catch (err) {
-      console.error("[assistant] router failed, using every section", err);
-      route = looksLikeInjection(question) ? { kind: "refuse", reason: "injection" } : everything();
-    }
-  }
-  console.info("[assistant]", JSON.stringify(route));
-
   const rawPet = (body as { pet?: unknown } | null)?.pet;
   const pet = isPet(rawPet) ? rawPet : null;
   const soul = pet && soulOf(pet);
   const relay = pet && soul ? { pet, soul } : undefined;
-  const prefix = pet ? ASIDE_SEP : "";
 
   const base = { ...where, pet, question };
   const save = (record: Omit<ChatRecord, keyof typeof base | "duration_ms">) =>
     after(() => saveChat({ ...base, ...record, duration_ms: Date.now() - started }));
 
-  if (route.kind === "refuse") {
-    const reply = refusal(route.reason);
-    save({ answer: reply, outcome: "refused", refused_reason: route.reason });
-    return text(prefix + reply);
+  const refused = refuseReason(question);
+  if (refused) {
+    const reply = refusal(refused);
+    save({ answer: reply, outcome: "refused", refused_reason: refused });
+    return text(reply);
   }
 
-  const routed = { sections: route.sections, fallback: route.fallback, model: ANSWER_MODEL };
+  const sent = { sections: [...SECTION_IDS], model: ANSWER_MODELS[0] };
   try {
     const answer = await streamAnswer({
       key,
-      model: ANSWER_MODEL,
-      system: systemPrompt(route.sections, sections, relay),
+      models: ANSWER_MODELS,
+      system: systemPrompt([...SECTION_IDS], sections, { page, relay }),
       messages,
+      note: turnNote(pet),
       signal: req.signal,
+      onModel: (model) => (sent.model = model),
     });
-    const relayed = relay
-      ? answer.pipeThrough(splitAside())
-      : prefix
-        ? answer.pipeThrough(prepend(prefix))
-        : answer;
-    const { stream, finished } = recordStream(relayed, req.signal);
+    const { stream, finished } = recordStream(answer.pipeThrough(splitFollowUps(question)), req.signal);
     after(async () => {
       const { text, complete } = await finished;
-      const { aside, answer } = prefix ? parseRelayed(text) : { aside: null, answer: text };
+      const { answer } = parseFollowUps(text);
       await saveChat({
         ...base,
-        ...routed,
+        ...sent,
         answer,
-        aside,
         outcome: complete ? "answered" : "stopped",
         duration_ms: Date.now() - started,
       });
@@ -125,7 +107,7 @@ export async function POST(req: NextRequest) {
     return new Response(stream, { headers: textHeaders });
   } catch (err) {
     console.error("[assistant] answer failed", err);
-    save({ ...routed, answer: null, outcome: "failed" });
+    save({ ...sent, answer: null, outcome: "failed" });
     return NextResponse.json({ error: "Something went wrong. Try again in a moment." }, { status: 502 });
   }
 }
@@ -147,14 +129,6 @@ function parse(body: unknown): string | null {
   if (typeof raw !== "string") return null;
   const question = raw.trim();
   return question && question.length <= MAX_MESSAGE ? question : null;
-}
-
-function prepend(text: string): TransformStream<Uint8Array, Uint8Array> {
-  return new TransformStream({
-    start(out) {
-      out.enqueue(new TextEncoder().encode(text));
-    },
-  });
 }
 
 const textHeaders = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" };

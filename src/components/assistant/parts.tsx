@@ -85,11 +85,11 @@ export function Composer({
   );
 }
 
-export function Starters({ starters, onPick }: { starters: string[]; onPick: (s: string) => void }) {
-  if (!starters.length) return null;
+export function Suggestions({ suggestions, onPick }: { suggestions: string[]; onPick: (s: string) => void }) {
+  if (!suggestions.length) return null;
   return (
     <ul aria-label="Suggested questions" className="mt-4 flex flex-col items-start gap-2">
-      {starters.map((s) => (
+      {suggestions.map((s) => (
         <li key={s}>
           <button
             type="button"

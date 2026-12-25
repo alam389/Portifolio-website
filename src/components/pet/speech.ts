@@ -196,23 +196,20 @@ const INVITE: Record<Presence, PerSpecies> = {
 
 export const inviteLine = (species: SpeciesName, why: Presence) => pick(INVITE[why][species]);
 
-const RELAY: Record<SpeciesName, { hello: string; thinking: string[]; aside: string[] }> = {
+const RELAY: Record<SpeciesName, { hello: string; thinking: string[] }> = {
   cat: {
     hello: "I live on this site. Ask me about Anthony and I'll ask his assistant. Reluctantly.",
     thinking: ["*considers this*", "*slow blink*", "hm. asking the assistant."],
-    aside: ["here:", "fine. here's your answer:", "*yawns* here:"],
   },
   dog: {
     hello: "hi!! I live on this site! Ask me anything about Anthony and I'll fetch the answer!",
     thinking: ["*sniffs around for it*", "asking the assistant!!", "*tail wag* hold on!"],
-    aside: ["got it!!", "ooh, found it:", "*wag wag* here!!"],
   },
   bunny: {
     hello: "hi… I live on this site. You can ask me about Anthony, if you want.",
     thinking: ["*nose twitch*", "*thinks very hard*", "um, asking the assistant…"],
-    aside: ["here…", "*binky* found it:", "um, here's the answer:"],
   },
 };
 
 export const relayHello = (species: SpeciesName) => RELAY[species].hello;
-export const relayLine = (species: SpeciesName, kind: "thinking" | "aside") => pick(RELAY[species][kind]);
+export const relayThinking = (species: SpeciesName) => pick(RELAY[species].thinking);

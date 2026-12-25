@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ASSISTANT_MOOD_EVENT, type AssistantMood } from "@/components/pet/events";
-import { ASIDE_SEP } from "@/lib/assistant/aside";
+import { FOLLOW_SEP, parseFollowUps } from "@/lib/assistant/followUps";
 import { Pacer } from "@/lib/assistant/pace";
 import { sessionId, visitSource } from "@/lib/assistant/visit";
 
@@ -10,7 +10,9 @@ export interface Message {
   role: "user" | "assistant";
   content: string;
   error?: boolean;
-  relay?: { pet: string; aside: string; thinking: string };
+  followUps?: string[];
+  page?: string;
+  relay?: { pet: string; thinking: string };
 }
 
 class ChatError extends Error {}
@@ -32,8 +34,9 @@ export function useAssistantChat() {
   async function send(text: string, relay?: Message["relay"]) {
     const content = text.trim();
     if (!content || pending) return;
+    const page = location.pathname;
     const history: Message[] = [...messages.filter((m) => !m.error), { role: "user", content }];
-    setMessages([...history, { role: "assistant", content: "", relay }]);
+    setMessages([...history, { role: "assistant", content: "", relay, page }]);
     setPending(true);
     mood("thinking");
     const controller = new AbortController();
@@ -55,7 +58,7 @@ export function useAssistantChat() {
         body: JSON.stringify({
           question: content,
           conversationId: sessionId(),
-          page: location.pathname,
+          page,
           ...visitSource(),
           pet: relay?.pet,
         }),
@@ -76,27 +79,25 @@ export function useAssistantChat() {
         }, TICK_MS);
       });
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      let head = relay ? "" : null;
+      let tail: string | null = null;
+      const push = (text: string) => {
+        if (tail !== null) return void (tail += text);
+        const at = text.indexOf(FOLLOW_SEP);
+        if (at < 0) return pacer.push(text);
+        pacer.push(text.slice(0, at));
+        tail = text.slice(at);
+      };
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        if (head === null) {
-          pacer.push(value);
-          continue;
-        }
-        head += value;
-        const at = head.indexOf(ASIDE_SEP);
-        if (at < 0) continue;
-        const aside = head.slice(0, at);
-        if (aside) setMessages((ms) => withAside(ms, aside));
-        pacer.push(head.slice(at + ASIDE_SEP.length));
-        head = null;
+        push(value);
       }
-      if (head) pacer.push(head);
       pacer.end();
       await revealed;
       if (controller.signal.aborted) throw new DOMException("Stopped", "AbortError");
-      if (!shown) mood("idle");
+      mood(shown ? "done" : "idle");
+      const { followUps } = parseFollowUps(tail ?? "");
+      if (followUps.length) setMessages((ms) => [...ms.slice(0, -1), { ...ms[ms.length - 1], followUps }]);
     } catch (err) {
       broken = true;
       mood("idle");
@@ -116,11 +117,6 @@ export function useAssistantChat() {
 }
 
 export type AssistantChatState = ReturnType<typeof useAssistantChat>;
-
-function withAside(ms: Message[], aside: string): Message[] {
-  const last = ms[ms.length - 1];
-  return last.relay ? [...ms.slice(0, -1), { ...last, relay: { ...last.relay, aside } }] : ms;
-}
 
 function appendToLast(ms: Message[], text: string): Message[] {
   const last = ms[ms.length - 1];

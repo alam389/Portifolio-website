@@ -45,7 +45,15 @@
 `Math.random` is pinned: 0.5 spawns the pet at x 476 (centre 500) and keeps it still once down; 0.9 always walks and steps off edges; 0.1 spawns at x 335 beside the shelf and jumps when it can. Some idle moods (stretch, look, shake) can't be interrupted, which is why some tests pin it.
 
 ## Speech
-Read `souls/<species>.md` before writing a line. The pet never states facts about Anthony; the answer under its aside is the assistant's.
+Read `souls/<species>.md` before writing a line. The fixed lines never state facts about Anthony. The answer is told in the pet's voice from the assistant's facts; "Telling the answer" in each soul is the brief for it.
+
+## Sound (`voice.ts`)
+- The cat meows and the dog barks once when patted, and talk along while an answer types out. Bunnies are nearly silent, so it has no clips and its menu has no sound button.
+- Never on load or unprompted: only something the visitor did makes a noise. `sound` in the preferences turns it off, separately from the chatter.
+- An answer starts long after the click that asked for it, which Safari won't count as permission to play. `primeVoice` unlocks the audio and loads the clips during the click or send, and `playVoice` or `startTalking` uses it later. One clip at a time.
+- `startTalking` makes phrases of two or three quick sounds with a pause after each, at varied pitch, the last one lower, like a sentence ending. It runs from the `answered` mood to `done`, when the text is fully shown, so a short reply gets one sound and a long one a chat. `MAX_SOUNDS` keeps a long answer from becoming a racket.
+- `finishTalking` lets the last sound end; `hush` cuts it off, for closing the chat, stopping, an error, switching tabs, changing pet or turning sound off.
+- Clips are in `public/sounds/`, trimmed from CC0 recordings on BigSoundBank: 1889, 0494 and 1473 (cat), 2954 (dog).
 
 ## Sprites
 16 rows of 16 characters, facing right. `.` is transparent; other characters are palette keys, so recolouring never touches frames. Author fills only: the outline is added at load to every transparent pixel touching a filled one (4 neighbours, which keeps corners soft). Uppercase is the behind layer and casts no outline. The outline colour `o` is per theme, and the first coat is the default.

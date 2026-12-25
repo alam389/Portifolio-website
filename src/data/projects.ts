@@ -35,7 +35,7 @@ export const projects: Project[] = [
     title: "Portfolio Website",
     tagline: "This site, built from scratch",
     description:
-      "My personal site: a quiet editorial design with a left sidebar nav, a dark default and a light toggle, and all content kept in typed data modules. The expressive parts are a scroll-paged Journey page on a three.js particle-terrain globe and a canvas pixel-art pet (cat, dog or bunny) that walks on the page, jumps between elements, plays fetch and talks. The resume is served from a private Supabase bucket through a short-lived signed URL. The pet is also the way in to my AI assistant: visitors ask it about me, and it answers from the site's own data and nothing else.",
+      "My personal site: a quiet editorial design with a left sidebar nav, a dark default and a light toggle, and all content kept in typed data modules. The expressive parts are a scroll-paged Journey page on a three.js matte clay globe and a canvas pixel-art pet (cat, dog or bunny) that walks on the page, jumps between elements, plays fetch and talks. The resume is served from a private Supabase bucket through a short-lived signed URL. The pet is also the way in to my AI assistant: visitors ask it about me, and it answers from the site's own data and nothing else.",
     status: "in-progress",
     tags: ["Frontend"],
     technologies: ["Next.js", "React", "TypeScript", "Tailwind CSS", "three.js", "Supabase"],
@@ -50,7 +50,7 @@ export const projects: Project[] = [
       "This site started as my resume, just a place to put my experience and projects. Somewhere along the way it turned into a passion project. I still treat it like my resume, but I wanted to do cool stuff with it too, so I gave myself some creative liberties.",
       "The stack is Next.js with the App Router, React, TypeScript in strict mode and Tailwind CSS. All the content lives in typed data modules instead of being hardcoded in components, so updating the site mostly means editing data. Photos and my resume live in Supabase, and the resume sits in a private bucket that the server hands out through a short-lived signed link. Tests run on Vitest, and GitHub Actions checks lint, types, tests and the build on every push.",
       "The design is quiet on purpose: a left sidebar, a serif for headings, a grayscale palette, dark by default with a light toggle. That way the fun parts stand out.",
-      "The first fun part is the Journey page. It's a three.js globe made of particle terrain, and as you scroll, the camera flies between the places that shaped me, drawing arcs between stops, with photos and stories for each one. All the scroll maths sits in its own tested module, so the 3D components just follow what it says.",
+      "The first fun part is the Journey page. It's a three.js globe modelled in Blender to look like matte clay, with terrain from real elevation data, and as you scroll, the camera flies between the places that shaped me, drawing arcs between stops, with photos and stories for each one. All the scroll maths sits in its own tested module, so the 3D components just follow what it says.",
       "The second is the pixel pet. You can pick a cat, a dog or a bunny, and it walks along the page, jumping between elements like they're platforms. You can pick it up and throw it, play fetch, feed it treats, and it talks in little speech bubbles. I wrote my own physics for it, and the sprites are 16 by 16 pixel art I authored as text, one file per animal.",
       "Beyond that there's an Interests section for the papers, books and podcasts I'm into, plus food and staying active, and a custom 404 that drops you on Null Island. It's still in progress, and I keep adding to it whenever I have an idea I want to try.",
     ],
@@ -70,17 +70,17 @@ export const projects: Project[] = [
         },
         {
           id: "guard",
-          label: "Guard + router",
-          detail: "One decision-model call",
-          why: "Jev (TypeSafe, on OpenRouter) is a decision model: it returns typed yes-probabilities, not prose, fast and nearly free. One call refuses off-topic questions, injection attempts and gibberish with a canned reply, and scores which parts of the site's data the answer needs. Messages with no letters or digits are refused before Jev is called.",
+          label: "Guard",
+          detail: "Checks in code",
+          why: "Messages with no letters or digits, and the classic \"ignore your instructions\" phrasings, get a canned reply with no model call. Anything subtler, like an off-topic question, is left to the answer model's rules.",
           instead:
-            "Tool use by the answer model. A typed routing answer is more predictable and easier to log.",
+            "A separate decision model that judged every message and picked which data to send. It worked, but it was one more model to depend on.",
         },
         {
           id: "context",
-          label: "Routed data",
-          detail: "Only what's needed",
-          why: "The assistant reads the same typed modules the site renders, so the two never disagree. Drafts are dropped, and first-person stories are used over card summaries. If nothing scores high, or Jev is down, it gets all of src/data, which still fits.",
+          label: "Site data",
+          detail: "All of src/data",
+          why: "The assistant reads the same typed modules the site renders, so the two never disagree. Drafts are dropped, and first-person stories are used over card summaries. It all fits in one prompt, so every question gets all of it.",
         },
         {
           id: "answer",
@@ -117,32 +117,32 @@ export const projects: Project[] = [
           "Editing the site's data updates the assistant too, and the two can't disagree. Questions the site doesn't cover get \"Anthony hasn't written about that here\" and a pointer to email, not an answer.",
       },
       {
-        id: "router-not-tools",
-        title: "Route with a decision model instead of tool use",
-        date: "Oct 2026",
+        id: "send-everything",
+        title: "Send all of the site's data with every question",
+        date: "Dec 2026",
         status: "accepted",
         context:
-          "All of src/data is about 12k tokens. Sending it every time is wasteful, and the answer model needs the right sections to answer well.",
+          "All of src/data is about 12k tokens, which fits in one prompt. The first version used a separate decision model to pick the sections each question needed.",
         decision:
-          "One call to Jev, a decision model on OpenRouter, scores which sections a question needs; code fetches them and only those go to the answer model, with the profile always included. If nothing scores high, or Jev fails, everything is sent.",
+          "Drop the decision model. Every question goes to the answer model with all of the site's data, plus the page the visitor is on.",
         consequences:
-          "The extra call is fast and nearly free, and every route is a typed answer that's easy to log. It adds a second model to depend on, and Jev is young; the send-everything fallback keeps a misroute from leaving the assistant without facts.",
+          "There's one model to depend on and no way to pick the wrong section. Every answer pays for the whole site's worth of tokens, and that grows as the site does.",
         alternatives: [
+          "A decision model that routes each question to the sections it needs: fewer tokens per answer, but a second model to depend on.",
           "Tool use, where the answer model fetches sections itself: less predictable and harder to log.",
-          "Always send all of src/data: simpler, but every answer pays for every section.",
         ],
       },
       {
         id: "guard",
-        title: "Refuse off-topic, injection and gibberish before answering",
-        date: "Oct 2026",
+        title: "Refuse obvious junk in code, leave the rest to the prompt",
+        date: "Dec 2026",
         status: "accepted",
         context:
           "A public chat will get homework questions, attempts to rewrite its instructions, and keyboard mashing. Each one costs an answer.",
         decision:
-          "The same Jev call also asks whether the message is about Anthony, whether it's trying to manipulate the assistant, and whether it's gibberish. Any of those gets a short canned reply with no answer-model call. Messages with no letters or digits are refused in code before Jev is called. Visitors are limited to 8 messages a minute and 60 a day, 500 characters each, and all visitors together to 120 answers an hour and 500 a day. The browser sends only the new question; earlier turns are read back from the database, so nobody can forge the assistant's past replies to steer it.",
+          "Messages with no letters or digits, and the classic injection phrasings, get a short canned reply with no model call. Off-topic questions and subtler attempts reach the answer model, whose prompt tells it to turn them down. Visitors are limited to 8 messages a minute and 60 a day, 500 characters each, and all visitors together to 120 answers an hour and 500 a day. The browser sends only the new question; earlier turns are read back from the database, so nobody can forge the assistant's past replies to steer it.",
         consequences:
-          "Refusals cost almost nothing. The thresholds are lenient, and the gibberish one is high, so short or odd real messages like \"why?\" still get through; the answer prompt is the second line of defence. The per-visitor limit is in memory, so on serverless it's a speed bump; the shared cap is counted in the database, and the OpenRouter key's credit limit is the last backstop.",
+          "The guard is simple and adds no delay, but it only catches the obvious, so an off-topic question costs a model call and holding the line is up to the prompt. The per-visitor limit is in memory, so on serverless it's a speed bump; the shared cap is counted in the database, and the OpenRouter key's credit limit is the last backstop.",
       },
       {
         id: "pet-is-the-chat",
@@ -177,11 +177,11 @@ export const projects: Project[] = [
         title: "Save every exchange, without identifying anyone",
         date: "Oct 2026",
         status: "accepted",
-        context: "There's no way to know what people ask, or whether answers and routes are any good, without keeping them.",
+        context: "There's no way to know what people ask, or whether answers are any good, without keeping them.",
         decision:
-          "Each exchange is saved to a Supabase table after the response has been sent: question, answer, outcome, refusal reason, routed sections, model, timing, page, a random session ID that lasts until the tab closes, and where the visitor came from (the referring site's domain and utm_source, never the full URL). No IPs. The table is server-only, and the chat tells visitors chats are saved.",
+          "Each exchange is saved to a Supabase table after the response has been sent: question, answer, outcome, refusal reason, data sent, model, timing, page, a random session ID that lasts until the tab closes, and where the visitor came from (the referring site's domain and utm_source, never the full URL). No IPs. The table is server-only, and the chat tells visitors chats are saved.",
         consequences:
-          "Misroutes, bad answers and over-eager refusals show up in the data, chats can be read as whole sessions, and it shows whether visitors come from LinkedIn or a resume link. Chats are kept until deleted, so the note in the chat matters.",
+          "Bad answers and over-eager refusals show up in the data, chats can be read as whole sessions, and it shows whether visitors come from LinkedIn or a resume link. Chats are kept until deleted, so the note in the chat matters.",
       },
       {
         id: "assistant-not-twin",

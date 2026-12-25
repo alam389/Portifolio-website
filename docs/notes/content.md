@@ -34,10 +34,12 @@
 
 **Podcasts:** a whole show, or one episode (`episode` and `date`) when the takeaway is about something specific that was said. `embed` shows Spotify's player and needs an open.spotify.com `url`. `about` is what the show covers; `takeaway` is how Anthony uses it.
 
-**Restaurants** are grouped by city; `order` is what he gets there. **Activities:** `facts` are short chips ("Doubles"), `prs` personal records.
+**Restaurants** are grouped by city; `order` is what he gets there. **Activities:** `facts` are short chips ("Doubles"), `prs` personal records, `href` a page of its own.
+
+**Rackets (`rackets.ts`):** `meshes` are node names in `model.glb`. `dimensions` are in millimetres from the butt (y) and the centre line (x), and a test checks each label against its line. `modelNote` says what the 3D model estimates; keep it honest when the model changes. `surfaceMaps` is true when the paint's shine varies and the export wrote `*-surface.webp`. The assistant reads the specs too.
 
 **Assistant (`assistant.ts`):** only what the assistant needs that the site doesn't show.
 - `facts` are common visitor questions. The answers are Anthony's to write, in first person; the assistant may rephrase but not add to them.
-- `starters` must be answerable from `src/data`.
+- `starters` and `pageStarters` must be answerable from `src/data`. `pageStarters` is keyed by path and also covers pages underneath that have none.
 - `privacyNote` must say chats are saved, because they are.
 - `voice` is how it talks ("Short answers, no buzzwords"); `offLimits` are topics it declines, such as salary.

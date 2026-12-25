@@ -227,7 +227,40 @@ export interface Activity {
   facts: string[];
   prs?: { label: string; value: string }[];
   photo?: Photo;
+  href?: string;
   draft?: string;
+}
+
+export type RacketMesh = "frame" | "grommets" | "strings" | "shaft" | "cone" | "grip" | "cap";
+
+export interface RacketPart {
+  id: "frame" | "strings" | "shaft" | "cone" | "grip";
+  name: string;
+  meshes: RacketMesh[];
+  material: string;
+  role: string;
+}
+
+export interface RacketDimension {
+  label: string;
+  value: string;
+  from: [number, number];
+  to: [number, number];
+}
+
+export interface Racket {
+  id: string;
+  name: string;
+  tagline: string;
+  poster: Photo;
+  surfaceMaps: boolean;
+  specs: { label: string; value: string }[];
+  parts: RacketPart[];
+  dimensions: RacketDimension[];
+  goodFor: string[];
+  notFor: string[];
+  modelNote: string;
+  sources: Social[];
 }
 
 export interface AssistantFact {
@@ -240,6 +273,7 @@ export interface AssistantFact {
 export interface Assistant {
   greeting: string;
   starters: string[];
+  pageStarters: Record<string, string[]>;
   privacyNote: string;
   voice: string[];
   offLimits: string[];

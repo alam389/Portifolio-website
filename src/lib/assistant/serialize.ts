@@ -1,5 +1,6 @@
 import {
   activities,
+  rackets,
   books,
   dishes,
   experiences,
@@ -27,17 +28,6 @@ export const SECTION_IDS = [
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
-export const SECTION_SCOPE: Record<SectionId, string> = {
-  profile:
-    "who Anthony is, his current role, education, GPA, coursework, awards, skills, contact details and what he's focused on now",
-  experience:
-    "Anthony's jobs, internships, co-ops, volunteering and leadership roles, and the work he did in them",
-  projects: "Anthony's software projects, how they were built, and this portfolio website",
-  journey: "where Anthony has lived, studied, worked and travelled, and when",
-  interests: "the papers, books and podcasts Anthony follows, what he cooks and eats, and how he stays active",
-  faqs: "whether Anthony is open to roles, what work he wants, relocation or remote work, his favourite stack and how he works on a team",
-};
-
 const live = <T extends { draft?: string }>(entries: T[]) => entries.filter((e) => !e.draft);
 
 const lines = (...parts: (string | false | undefined | null)[]) => parts.filter(Boolean).join("\n");
@@ -51,7 +41,7 @@ function experience(e: Experience, depth = 0): string {
   return [heading, body, ...subroles].filter(Boolean).join("\n");
 }
 
-function project(p: Project): string {
+export function projectText(p: Project): string {
   return lines(
     `### ${p.title}: ${p.tagline}`,
     `Status: ${projectStatusLabel[p.status]}${p.period ? ` · ${p.period}` : ""}`,
@@ -105,7 +95,7 @@ function experienceSection(): string {
 }
 
 function projectsSection(): string {
-  return ["## Projects", ...projects.map(project)].join("\n\n");
+  return ["## Projects", ...projects.map(projectText)].join("\n\n");
 }
 
 function journeySection(): string {
@@ -158,6 +148,17 @@ function interestsSection(): string {
         ),
       ),
     );
+  parts.push(
+    "### Anthony's badminton rackets",
+    ...rackets.map((r) =>
+      lines(
+        `- ${r.name}: ${r.tagline}`,
+        `  ${r.specs.map((s) => `${s.label}: ${s.value}`).join(" · ")}`,
+        `  Good for: ${r.goodFor.join(" ")}`,
+        `  Not ideal for: ${r.notFor.join(" ")}`,
+      ),
+    ),
+  );
   return parts.join("\n");
 }
 
