@@ -232,7 +232,15 @@ export function ActivityCard({ activity: a }: { activity: Activity }) {
       )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-lg font-semibold">{a.title}</h3>
+          <h3 className="text-lg font-semibold">
+            {a.href ? (
+              <Link href={a.href} className="underline-offset-4 hover:underline">
+                <ArrowTitle title={a.title} external={false} />
+              </Link>
+            ) : (
+              a.title
+            )}
+          </h3>
           {a.draft && <DraftBadge note={a.draft} />}
         </div>
         <p className="mt-1 text-sm text-foreground/80">{a.description}</p>

@@ -12,5 +12,6 @@ export {
   restaurants,
   activities,
 } from "./interests";
+export { rackets } from "./rackets";
 export { site } from "./site";
 export { assistant } from "./assistant";

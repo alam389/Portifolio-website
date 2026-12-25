@@ -16,6 +16,7 @@ const PAGES: Record<string, string> = {
   "/interests/ai": "the AI interests page: the papers, books and podcasts he follows",
   "/interests/food": "the Food interests page",
   "/interests/active": "the Staying active interests page",
+  "/interests/active/badminton": "the Badminton page: his rackets as 3D models, with their specs",
   "/resume": "his resume",
 };
 

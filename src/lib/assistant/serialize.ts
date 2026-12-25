@@ -1,5 +1,6 @@
 import {
   activities,
+  rackets,
   books,
   dishes,
   experiences,
@@ -147,6 +148,17 @@ function interestsSection(): string {
         ),
       ),
     );
+  parts.push(
+    "### Anthony's badminton rackets",
+    ...rackets.map((r) =>
+      lines(
+        `- ${r.name}: ${r.tagline}`,
+        `  ${r.specs.map((s) => `${s.label}: ${s.value}`).join(" · ")}`,
+        `  Good for: ${r.goodFor.join(" ")}`,
+        `  Not ideal for: ${r.notFor.join(" ")}`,
+      ),
+    ),
+  );
   return parts.join("\n");
 }
 

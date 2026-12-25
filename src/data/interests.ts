@@ -282,9 +282,13 @@ export const activities: Activity[] = [
   {
     id: "badminton",
     title: "Badminton",
-    description: "How long I've played, where, and what I like about it.",
-    facts: ["Singles or doubles", "How often"],
-    draft: MOCK,
+    description: "I play doubles, and I like to smash.",
+    facts: ["Doubles", "Toronto"],
+    photo: {
+      src: "/rackets/voltric-lite/poster.webp",
+      alt: "Head of a black and yellow Yonex Voltric Lite racket",
+    },
+    href: "/interests/active/badminton",
   },
   {
     id: "gym",
